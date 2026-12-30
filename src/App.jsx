@@ -17,6 +17,23 @@ import ReferralsView from './components/ReferralsView';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+function generateInitialCandles(basePrice, count = 42) {
+  const candles = [];
+  let price = basePrice * (1 - 0.004);
+  for (let i = 0; i < count; i++) {
+    const open = price;
+    const move = (Math.random() - 0.48) * basePrice * 0.0022;
+    const close = Math.max(0.0001, open + move);
+    const wickUp = Math.random() * basePrice * 0.0011;
+    const wickDown = Math.random() * basePrice * 0.0011;
+    const high = Math.max(open, close) + wickUp;
+    const low = Math.max(0.0001, Math.min(open, close) - wickDown);
+    candles.push({ open, high, low, close, vol: 25 + Math.random() * 75 });
+    price = close;
+  }
+  return candles;
+}
+
 export default function App() {
   const [tab, setTab] = useState('trade');
   const [theme, setTheme] = useState('dark');
@@ -26,7 +43,8 @@ export default function App() {
 
   const [account, setAccount] = useState(null);
   const [markets, setMarkets] = useState([]);
-  const [priceHistoryMap, setPriceHistoryMap] = useState({});
+  const [candlesMap, setCandlesMap] = useState({});
+  const [tickCounter, setTickCounter] = useState(0);
   const [trades, setTrades] = useState([]);
   const [walletTxs, setWalletTxs] = useState([]);
   const [referralData, setReferralData] = useState(null);
@@ -59,13 +77,11 @@ export default function App() {
 
       setMarkets((prev) => {
         if (prev.length > 0) return prev;
-        const initHist = {};
+        const initCandles = {};
         for (const m of mkts) {
-          initHist[m.symbol] = Array.from({ length: 34 }, (_, i) =>
-            m.price * (1 + Math.sin(i * 0.45) * 0.0018)
-          );
+          initCandles[m.symbol] = generateInitialCandles(m.price, 42);
         }
-        setPriceHistoryMap(initHist);
+        setCandlesMap(initCandles);
         return mkts;
       });
     } catch (err) {
@@ -80,6 +96,7 @@ export default function App() {
   useEffect(() => {
     if (markets.length === 0) return;
     const timer = setInterval(() => {
+      setTickCounter((c) => c + 1);
       setMarkets((prev) => {
         const nextMarkets = prev.map((m) => {
           const deltaPct = (Math.random() - 0.495) * 0.0018;
@@ -91,20 +108,40 @@ export default function App() {
           };
         });
 
-        setPriceHistoryMap((histPrev) => {
-          const nextHist = { ...histPrev };
+        setCandlesMap((prevCandles) => {
+          const nextCandles = { ...prevCandles };
+          const shouldStartNewCandle = tickCounter > 0 && tickCounter % 4 === 0;
           for (const m of nextMarkets) {
-            const arr = nextHist[m.symbol] || [m.price];
-            nextHist[m.symbol] = [...arr.slice(-39), m.price];
+            const arr = nextCandles[m.symbol] || generateInitialCandles(m.price, 42);
+            const last = arr[arr.length - 1];
+            if (shouldStartNewCandle) {
+              const newCandle = {
+                open: last.close,
+                high: Math.max(last.close, m.price),
+                low: Math.min(last.close, m.price),
+                close: m.price,
+                vol: 20 + Math.random() * 80,
+              };
+              nextCandles[m.symbol] = [...arr.slice(-41), newCandle];
+            } else {
+              const updatedLast = {
+                ...last,
+                high: Math.max(last.high, m.price),
+                low: Math.min(last.low, m.price),
+                close: m.price,
+                vol: last.vol + Math.random() * 8,
+              };
+              nextCandles[m.symbol] = [...arr.slice(0, -1), updatedLast];
+            }
           }
-          return nextHist;
+          return nextCandles;
         });
 
         return nextMarkets;
       });
     }, 1500);
     return () => clearInterval(timer);
-  }, [markets.length]);
+  }, [markets.length, tickCounter]);
 
   function handleDemoTradeOpen(order) {
     if (demoBalance < order.stake) {
@@ -251,7 +288,7 @@ export default function App() {
               accountMode={accountMode}
               demoBalance={demoBalance}
               markets={markets}
-              priceHistoryMap={priceHistoryMap}
+              candlesMap={candlesMap}
               trades={activeTrades}
               onDemoTradeOpen={handleDemoTradeOpen}
               onDemoTradeClose={handleDemoTradeClose}

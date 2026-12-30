@@ -10,7 +10,7 @@ export default function TradingTerminal({
   accountMode,
   demoBalance,
   markets,
-  priceHistoryMap,
+  candlesMap,
   trades,
   onDemoTradeOpen,
   onDemoTradeClose,
@@ -170,7 +170,7 @@ export default function TradingTerminal({
         <div>
           <LiveChart
             market={selectedMarket}
-            priceHistory={priceHistoryMap[selectedMarket?.symbol]}
+            candles={candlesMap[selectedMarket?.symbol]}
           />
 
           <div className="panel" style={{ padding: 14 }}>
