@@ -1,12 +1,29 @@
 import { useState, useEffect, useCallback } from 'react';
-import { CandlestickChart, Wallet, Users, Plus, Activity } from 'lucide-react';
-import { api, formatKsh, formatPrice } from './api';
+import {
+  CandlestickChart,
+  Wallet,
+  Users,
+  Plus,
+  Activity,
+  Sun,
+  Moon,
+  History,
+  Layers,
+} from 'lucide-react';
+import { api, formatKsh } from './api';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
 
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
 export default function App() {
   const [tab, setTab] = useState('trade');
+  const [theme, setTheme] = useState('dark');
+  const [accountMode, setAccountMode] = useState('REAL'); // 'REAL' | 'DEMO'
+  const [demoBalance, setDemoBalance] = useState(100000);
+  const [demoTrades, setDemoTrades] = useState([]);
+
   const [account, setAccount] = useState(null);
   const [markets, setMarkets] = useState([]);
   const [priceHistoryMap, setPriceHistoryMap] = useState({});
@@ -14,6 +31,10 @@ export default function App() {
   const [walletTxs, setWalletTxs] = useState([]);
   const [referralData, setReferralData] = useState(null);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
   const notify = useCallback((message, type = 'info') => {
     setToast({ message, type });
@@ -40,7 +61,7 @@ export default function App() {
         if (prev.length > 0) return prev;
         const initHist = {};
         for (const m of mkts) {
-          initHist[m.symbol] = Array.from({ length: 30 }, (_, i) =>
+          initHist[m.symbol] = Array.from({ length: 34 }, (_, i) =>
             m.price * (1 + Math.sin(i * 0.45) * 0.0018)
           );
         }
@@ -56,7 +77,6 @@ export default function App() {
     refreshData();
   }, [refreshData]);
 
-  // Live simulated market price ticks every 1.8s
   useEffect(() => {
     if (markets.length === 0) return;
     const timer = setInterval(() => {
@@ -82,102 +102,227 @@ export default function App() {
 
         return nextMarkets;
       });
-    }, 1800);
+    }, 1500);
     return () => clearInterval(timer);
   }, [markets.length]);
 
+  function handleDemoTradeOpen(order) {
+    if (demoBalance < order.stake) {
+      notify(`Insufficient Demo balance (${formatKsh(demoBalance)})`, 'error');
+      return;
+    }
+    setDemoBalance((b) => round2(b - order.stake));
+    const id = Date.now();
+    setDemoTrades((prev) => [
+      {
+        id,
+        trade_ref: `DEM-${String(id).slice(-4)}`,
+        ...order,
+        pnl: 0,
+        status: 'OPEN',
+        opened_at: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+    notify(`Demo ${order.direction} ${order.symbol} opened`, 'success');
+  }
+
+  function handleDemoTradeClose(id, exitPrice) {
+    const target = demoTrades.find((t) => t.id === id && t.status === 'OPEN');
+    if (!target) return;
+    const ratio = (exitPrice - target.entry_price) / target.entry_price;
+    const signed = target.direction === 'BUY' ? ratio : -ratio;
+    const pnl = Math.max(-target.stake, round2(target.stake * target.leverage * signed));
+    setDemoBalance((b) => round2(b + target.stake + pnl));
+    setDemoTrades((prev) =>
+      prev.map((t) =>
+        t.id === id ? { ...t, exit_price: exitPrice, pnl, status: 'CLOSED' } : t
+      )
+    );
+    notify(
+      `Demo closed ${target.symbol}: ${pnl >= 0 ? '+' : ''}${formatKsh(pnl)}`,
+      pnl >= 0 ? 'success' : 'error'
+    );
+  }
+
+  const activeTrades = accountMode === 'DEMO' ? demoTrades : trades;
+  const openCount = activeTrades.filter((t) => t.status === 'OPEN').length;
+  const displayBalance = accountMode === 'DEMO' ? demoBalance : account?.balance;
+
   return (
     <div className="app-shell">
-      {/* Live Market Ticker Strip */}
-      <div className="ticker-strip">
-        {markets.map((m) => (
-          <div key={m.symbol} className="ticker-item">
-            <span className="ticker-sym">{m.symbol}</span>
-            <span>{formatPrice(m.price, m.symbol)}</span>
-            <span className={m.change_24h >= 0 ? 'up' : 'down'}>
-              {m.change_24h >= 0 ? '+' : ''}
-              {m.change_24h.toFixed(2)}%
-            </span>
-          </div>
-        ))}
-      </div>
-
-      {/* Top Navigation */}
       <header className="topbar">
         <div className="brand">
           <div className="brand-badge">
             <Activity size={19} />
           </div>
           <span>
-            ProMax<span style={{ color: 'var(--buy)' }}>FX</span>
+            Promax <span style={{ color: 'var(--green)' }}>FX</span>
           </span>
         </div>
 
-        <nav className="nav-tabs">
-          <button
-            className={`nav-tab ${tab === 'trade' ? 'active' : ''}`}
-            onClick={() => setTab('trade')}
-          >
-            <CandlestickChart size={16} />
-            Trading Terminal
-          </button>
-          <button
-            className={`nav-tab ${tab === 'wallet' ? 'active' : ''}`}
-            onClick={() => setTab('wallet')}
-          >
-            <Wallet size={16} />
-            Wallet &amp; M-Pesa
-          </button>
-          <button
-            className={`nav-tab ${tab === 'referrals' ? 'active' : ''}`}
-            onClick={() => setTab('referrals')}
-          >
-            <Users size={16} />
-            Referrals
-          </button>
-        </nav>
-
-        <div className="wallet-pill">
-          <div>
-            <div style={{ fontSize: '0.66rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Balance
-            </div>
-            <div className="wallet-balance">{formatKsh(account?.balance)}</div>
+        <div className="topbar-right">
+          <div className="acct-switch">
+            <button
+              className={`acct-pill real ${accountMode === 'REAL' ? 'active' : ''}`}
+              onClick={() => setAccountMode('REAL')}
+            >
+              Real
+            </button>
+            <button
+              className={`acct-pill demo ${accountMode === 'DEMO' ? 'active' : ''}`}
+              onClick={() => setAccountMode('DEMO')}
+            >
+              Demo
+            </button>
           </div>
+
+          <div className="wallet-pill">
+            <div>
+              <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                {accountMode} Balance
+              </div>
+              <div className="wallet-balance">{formatKsh(displayBalance)}</div>
+            </div>
+            <button
+              className="btn btn-buy"
+              style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+              onClick={() => setTab('wallet')}
+            >
+              <Plus size={14} />
+              Deposit
+            </button>
+          </div>
+
           <button
-            className="btn btn-buy"
-            style={{ padding: '7px 12px', fontSize: '0.8rem' }}
-            onClick={() => setTab('wallet')}
+            className="theme-btn"
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            title="Toggle Dark / Light Theme"
           >
-            <Plus size={14} />
-            Deposit
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         </div>
       </header>
 
-      <main className="main-content">
-        {tab === 'trade' && markets.length > 0 && (
-          <TradingTerminal
-            account={account}
-            markets={markets}
-            priceHistoryMap={priceHistoryMap}
-            trades={trades}
-            onRefresh={refreshData}
-            onNotify={notify}
-          />
-        )}
-        {tab === 'wallet' && (
-          <WalletView
-            account={account}
-            transactions={walletTxs}
-            onRefresh={refreshData}
-            onNotify={notify}
-          />
-        )}
-        {tab === 'referrals' && (
-          <ReferralsView referralData={referralData} onNotify={notify} />
-        )}
-      </main>
+      <div className="workspace-body">
+        <nav className="side-rail">
+          <button
+            className={`rail-btn ${tab === 'trade' ? 'active' : ''}`}
+            onClick={() => setTab('trade')}
+          >
+            <CandlestickChart size={20} />
+            <span>Trade</span>
+          </button>
+          <button
+            className={`rail-btn ${tab === 'active' ? 'active' : ''}`}
+            onClick={() => setTab('active')}
+          >
+            <Layers size={20} />
+            <span>Active</span>
+            {openCount > 0 && <span className="rail-badge">{openCount}</span>}
+          </button>
+          <button
+            className={`rail-btn ${tab === 'history' ? 'active' : ''}`}
+            onClick={() => setTab('history')}
+          >
+            <History size={20} />
+            <span>History</span>
+          </button>
+          <button
+            className={`rail-btn ${tab === 'wallet' ? 'active' : ''}`}
+            onClick={() => setTab('wallet')}
+          >
+            <Wallet size={20} />
+            <span>Wallet</span>
+          </button>
+          <button
+            className={`rail-btn ${tab === 'referrals' ? 'active' : ''}`}
+            onClick={() => setTab('referrals')}
+          >
+            <Users size={20} />
+            <span>Affiliates</span>
+          </button>
+        </nav>
+
+        <main className="main-content">
+          {tab === 'trade' && markets.length > 0 && (
+            <TradingTerminal
+              account={account}
+              accountMode={accountMode}
+              demoBalance={demoBalance}
+              markets={markets}
+              priceHistoryMap={priceHistoryMap}
+              trades={activeTrades}
+              onDemoTradeOpen={handleDemoTradeOpen}
+              onDemoTradeClose={handleDemoTradeClose}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
+          )}
+
+          {(tab === 'active' || tab === 'history') && (
+            <div className="panel" style={{ padding: 18 }}>
+              <h2 style={{ marginTop: 0 }}>
+                {tab === 'active' ? 'Active Trades' : 'Trade History'} ({accountMode})
+              </h2>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ref</th>
+                      <th>Asset</th>
+                      <th>Direction</th>
+                      <th>Stake</th>
+                      <th>Entry Price</th>
+                      <th>{tab === 'active' ? 'Current' : 'Exit Price'}</th>
+                      <th>P&amp;L (KSh)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeTrades
+                      .filter((t) => (tab === 'active' ? t.status === 'OPEN' : t.status === 'CLOSED'))
+                      .map((t) => (
+                        <tr key={t.id}>
+                          <td className="mono">{t.trade_ref}</td>
+                          <td style={{ fontWeight: 700 }}>{t.symbol}</td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                t.direction === 'BUY' ? 'badge-buy' : 'badge-sell'
+                              }`}
+                            >
+                              {t.direction} {t.leverage}x
+                            </span>
+                          </td>
+                          <td className="mono">{formatKsh(t.stake)}</td>
+                          <td className="mono">{t.entry_price}</td>
+                          <td className="mono">{t.exit_price ?? t.entry_price}</td>
+                          <td className={`mono ${t.pnl >= 0 ? 'up' : 'down'}`} style={{ fontWeight: 700 }}>
+                            {t.pnl >= 0 ? '+' : ''}
+                            {formatKsh(t.pnl)}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {tab === 'wallet' && (
+            <WalletView
+              account={account}
+              transactions={walletTxs}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
+          )}
+
+          {tab === 'referrals' && (
+            <ReferralsView referralData={referralData} onNotify={notify} />
+          )}
+        </main>
+      </div>
 
       {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
     </div>
