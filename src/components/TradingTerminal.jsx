@@ -166,14 +166,16 @@ export default function TradingTerminal({
       </div>
 
       <div className="terminal-grid">
-        {/* Left/Center: Chart + Positions */}
-        <div>
+        {/* Chart */}
+        <div className="terminal-chart-area">
           <LiveChart
             market={selectedMarket}
             candles={candlesMap[selectedMarket?.symbol]}
           />
+        </div>
 
-          <div className="panel" style={{ padding: 14 }}>
+        {/* Positions Table */}
+        <div className="panel terminal-positions-area" style={{ padding: 14 }}>
             <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
               <button
                 className={`pill ${posTab === 'OPEN' ? 'active' : ''}`}
@@ -264,7 +266,6 @@ export default function TradingTerminal({
               </table>
             </div>
           </div>
-        </div>
 
         {/* Right: Order Execution Ticket */}
         <aside className="order-panel">

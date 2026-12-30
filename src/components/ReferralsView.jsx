@@ -28,10 +28,9 @@ export default function ReferralsView({ referralData, onNotify }) {
               Earn multi-level KSh commissions on every trade placed by your network (L1: 10%, L2: 5%, L3: 2%).
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className="referral-copy-row">
             <input
-              className="dark-input mono"
-              style={{ width: 280 }}
+              className="dark-input mono referral-copy-input"
               readOnly
               value={inviteLink}
             />

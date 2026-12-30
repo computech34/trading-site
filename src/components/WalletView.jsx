@@ -67,7 +67,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 16, alignItems: 'start' }}>
+      <div className="wallet-grid">
         {/* Left: M-Pesa Deposit / Withdraw Form */}
         <section className="panel" style={{ padding: 18 }}>
           <div className="dir-switch">

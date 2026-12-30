@@ -114,7 +114,7 @@ export default function LiveChart({ market, candles }) {
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        style={{ width: '100%', height: 280, display: 'block' }}
+        className="chart-svg"
         onMouseLeave={() => setHoverIdx(null)}
       >
         {/* Horizontal price grid + right-axis labels */}
