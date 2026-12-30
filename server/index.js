@@ -26,11 +26,12 @@ app.use('/api/trades', tradesRouter);
 app.use('/api/wallet', walletRouter);
 app.use('/api/referrals', referralsRouter);
 
-const distDir = path.resolve(__dirname, '..', 'dist');
-if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+const rootDir = path.resolve(__dirname, '..');
+const assetsDir = path.join(rootDir, 'assets');
+if (fs.existsSync(assetsDir)) {
+  app.use('/assets', express.static(assetsDir));
   app.get('/{*splat}', (_req, res) => {
-    res.sendFile(path.join(distDir, 'index.html'));
+    res.sendFile(path.join(rootDir, 'index.html'));
   });
 }
 
