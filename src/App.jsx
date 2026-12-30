@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   CandlestickChart,
   Wallet,
@@ -44,7 +44,7 @@ export default function App() {
   const [account, setAccount] = useState(null);
   const [markets, setMarkets] = useState([]);
   const [candlesMap, setCandlesMap] = useState({});
-  const [tickCounter, setTickCounter] = useState(0);
+  const tickCountRef = useRef(0);
   const [trades, setTrades] = useState([]);
   const [walletTxs, setWalletTxs] = useState([]);
   const [referralData, setReferralData] = useState(null);
@@ -96,10 +96,12 @@ export default function App() {
   useEffect(() => {
     if (markets.length === 0) return;
     const timer = setInterval(() => {
-      setTickCounter((c) => c + 1);
+      tickCountRef.current += 1;
+      const shouldStartNewCandle = tickCountRef.current % 6 === 0;
+
       setMarkets((prev) => {
         const nextMarkets = prev.map((m) => {
-          const deltaPct = (Math.random() - 0.495) * 0.0018;
+          const deltaPct = (Math.random() - 0.492) * 0.0025;
           const nextPrice = Math.max(0.0001, m.price * (1 + deltaPct));
           return {
             ...m,
@@ -110,7 +112,6 @@ export default function App() {
 
         setCandlesMap((prevCandles) => {
           const nextCandles = { ...prevCandles };
-          const shouldStartNewCandle = tickCounter > 0 && tickCounter % 4 === 0;
           for (const m of nextMarkets) {
             const arr = nextCandles[m.symbol] || generateInitialCandles(m.price, 42);
             const last = arr[arr.length - 1];
@@ -120,7 +121,7 @@ export default function App() {
                 high: Math.max(last.close, m.price),
                 low: Math.min(last.close, m.price),
                 close: m.price,
-                vol: 20 + Math.random() * 80,
+                vol: 25 + Math.random() * 85,
               };
               nextCandles[m.symbol] = [...arr.slice(-41), newCandle];
             } else {
@@ -129,7 +130,7 @@ export default function App() {
                 high: Math.max(last.high, m.price),
                 low: Math.min(last.low, m.price),
                 close: m.price,
-                vol: last.vol + Math.random() * 8,
+                vol: last.vol + Math.random() * 10,
               };
               nextCandles[m.symbol] = [...arr.slice(0, -1), updatedLast];
             }
@@ -139,9 +140,9 @@ export default function App() {
 
         return nextMarkets;
       });
-    }, 1500);
+    }, 350);
     return () => clearInterval(timer);
-  }, [markets.length, tickCounter]);
+  }, [markets.length]);
 
   function handleDemoTradeOpen(order) {
     if (demoBalance < order.stake) {
