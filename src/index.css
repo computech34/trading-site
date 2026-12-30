@@ -828,3 +828,51 @@ tr:last-child td {
     text-align: center;
   }
 }
+
+/* Strict Zero Horizontal Overflow on Mobile */
+html,
+body,
+#root,
+.app-shell {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.workspace-body,
+.main-content,
+.terminal-grid,
+.terminal-chart-area,
+.terminal-positions-area,
+.order-panel,
+.panel,
+.wallet-grid,
+.table-wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.asset-strip {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 480px) {
+  .topbar-right {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .acct-pill {
+    padding: 5px 8px;
+    font-size: 0.72rem;
+  }
+  .wallet-pill {
+    min-width: 0;
+    padding: 4px 5px 4px 8px;
+  }
+  .wallet-balance {
+    font-size: 0.76rem;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
