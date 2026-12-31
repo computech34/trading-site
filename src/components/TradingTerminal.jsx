@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
-import { TrendingUp, TrendingDown, ShieldAlert, XCircle, Clock } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { TrendingUp, TrendingDown, ShieldAlert, XCircle, Clock, BrainCircuit } from 'lucide-react';
 import { api, formatKsh, formatPrice } from '../api';
+import { analyzeMarketSignal } from './AiScannerView';
 import LiveChart from './LiveChart';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -18,10 +19,15 @@ export default function TradingTerminal({
   onRealTradeClosed,
   onDemoTradeOpen,
   onDemoTradeClose,
+  preferredSymbol,
   onRefresh,
   onNotify,
 }) {
-  const [selectedSymbol, setSelectedSymbol] = useState(markets[0]?.symbol || 'EUR/USD');
+  const [selectedSymbol, setSelectedSymbol] = useState(preferredSymbol || markets[0]?.symbol || 'EUR/USD');
+
+  useEffect(() => {
+    if (preferredSymbol) setSelectedSymbol(preferredSymbol);
+  }, [preferredSymbol]);
   const [category, setCategory] = useState('All');
   const [stake, setStake] = useState('500');
   const [leverage, setLeverage] = useState(10);
@@ -48,6 +54,14 @@ export default function TradingTerminal({
 
   const openTrades = useMemo(() => trades.filter((t) => t.status === 'OPEN'), [trades]);
   const closedTrades = useMemo(() => trades.filter((t) => t.status === 'CLOSED'), [trades]);
+
+  const aiSignal = useMemo(
+    () =>
+      selectedMarket
+        ? analyzeMarketSignal(selectedMarket, candlesMap[selectedMarket.symbol])
+        : null,
+    [selectedMarket, candlesMap]
+  );
 
   function calcLivePnl(trade) {
     const mkt = marketBySymbol.get(trade.symbol);
@@ -279,14 +293,7 @@ export default function TradingTerminal({
 
         {/* Right: Order Execution Ticket */}
         <aside className="order-panel">
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 14,
-            }}
-          >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <strong style={{ fontSize: '0.98rem' }}>{selectedMarket?.symbol} Order</strong>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <span className="badge badge-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -297,6 +304,30 @@ export default function TradingTerminal({
               </span>
             </div>
           </div>
+
+          {aiSignal && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '8px 10px',
+                borderRadius: 8,
+                marginBottom: 12,
+                background: aiSignal.direction === 'BUY' ? 'var(--green-bg)' : 'var(--red-bg)',
+                border: `1px solid ${aiSignal.direction === 'BUY' ? 'rgba(0,200,83,0.35)' : 'rgba(255,23,68,0.35)'}`,
+                fontSize: '0.78rem',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
+                <BrainCircuit size={14} />
+                AI: {aiSignal.direction}
+              </span>
+              <span className="mono" style={{ fontWeight: 700 }}>
+                {aiSignal.confidence}% Conf
+              </span>
+            </div>
+          )}
 
           <div style={{ marginBottom: 12 }}>
             <label className="field-label">Stake Amount (Min KSh 100)</label>

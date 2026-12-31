@@ -11,10 +11,12 @@ import {
   Layers,
   LogOut,
   Settings,
+  BrainCircuit,
 } from 'lucide-react';
 import { api, formatKsh } from './api';
 import AuthView from './components/AuthView';
 import TradingTerminal from './components/TradingTerminal';
+import AiScannerView from './components/AiScannerView';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
 import SettingsView from './components/SettingsView';
@@ -43,6 +45,7 @@ function generateInitialCandles(basePrice, count = 42) {
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(api.getSessionUserId()));
   const [tab, setTab] = useState('trade');
+  const [preferredSymbol, setPreferredSymbol] = useState(null);
   const [theme, setTheme] = useState('dark');
   const [accountMode, setAccountMode] = useState('REAL'); // 'REAL' | 'DEMO'
   const [demoBalance, setDemoBalance] = useState(100000);
@@ -418,6 +421,13 @@ export default function App() {
             <span>Trade</span>
           </button>
           <button
+            className={`rail-btn ${tab === 'scanner' ? 'active' : ''}`}
+            onClick={() => setTab('scanner')}
+          >
+            <BrainCircuit size={20} />
+            <span>AI Scan</span>
+          </button>
+          <button
             className={`rail-btn ${tab === 'active' ? 'active' : ''}`}
             onClick={() => setTab('active')}
           >
@@ -470,8 +480,20 @@ export default function App() {
               onRealTradeClosed={(res) => setTradeResult({ ...res.trade, newBalance: res.account.balance })}
               onDemoTradeOpen={handleDemoTradeOpen}
               onDemoTradeClose={handleDemoTradeClose}
+              preferredSymbol={preferredSymbol}
               onRefresh={refreshData}
               onNotify={notify}
+            />
+          )}
+
+          {tab === 'scanner' && markets.length > 0 && (
+            <AiScannerView
+              markets={markets}
+              candlesMap={candlesMap}
+              onSelectSymbolToTrade={(sym) => {
+                setPreferredSymbol(sym);
+                setTab('trade');
+              }}
             />
           )}
 
