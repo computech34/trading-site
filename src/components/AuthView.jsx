@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Activity, LogIn, UserPlus, Lock, User, Phone, Mail } from 'lucide-react';
 import { api } from '../api';
 
-export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
+export default function AuthView({ onAuthenticated }) {
   const [mode, setMode] = useState('LOGIN'); // 'LOGIN' | 'REGISTER'
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -221,23 +221,6 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
               : 'Create Account'}
           </button>
         </form>
-
-        <div style={{ marginTop: 16, textAlign: 'center' }}>
-          <button
-            type="button"
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-secondary)',
-              fontSize: '0.78rem',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-            }}
-            onClick={onOpenAdminPortal}
-          >
-            Admin Login Portal
-          </button>
-        </div>
       </div>
     </div>
   );
