@@ -7,6 +7,7 @@ const BASE =
     : '/api';
 const STORAGE_KEY = 'promaxfx_local_state_v2';
 const SESSION_KEY = 'promaxfx_session_uid';
+const SESSION_EMAIL_KEY = 'promaxfx_session_email';
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export const ADMIN_EMAILS = [
@@ -167,16 +168,13 @@ let useLocalMode =
 async function request(path, options = {}, localFallback) {
   if (!useLocalMode) {
     try {
-      const s = loadLocal();
-      const sessionId = localStorage.getItem(SESSION_KEY);
-      const activeEmail =
-        (sessionId && s.users.find((u) => u.id === Number(sessionId))?.email) ||
-        getActiveUser(s)?.email ||
-        '';
+      const sessionId = localStorage.getItem(SESSION_KEY) || '';
+      const sessionEmail = localStorage.getItem(SESSION_EMAIL_KEY) || '';
       const res = await fetch(`${BASE}${path}`, {
         headers: {
           'Content-Type': 'application/json',
-          'x-user-email': activeEmail,
+          ...(sessionId ? { 'x-user-id': sessionId } : {}),
+          ...(sessionEmail ? { 'x-user-email': sessionEmail } : {}),
           ...options.headers,
         },
         ...options,
@@ -220,6 +218,7 @@ export const api = {
 
   logout: () => {
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_EMAIL_KEY);
   },
 
   forgotPassword: (body) =>
@@ -273,6 +272,7 @@ export const api = {
       s.activeUserId = user.id;
       saveLocal(s);
       localStorage.setItem(SESSION_KEY, String(user.id));
+      localStorage.setItem(SESSION_EMAIL_KEY, String(user.email || ''));
       return { account: user };
     }).then((res) => {
       if (res?.account?.id) {
@@ -283,6 +283,7 @@ export const api = {
         s.activeUserId = res.account.id;
         saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
+        localStorage.setItem(SESSION_EMAIL_KEY, String(res.account.email || ''));
       }
       return res;
     }),
@@ -329,6 +330,7 @@ export const api = {
       s.activeUserId = newUser.id;
       saveLocal(s);
       localStorage.setItem(SESSION_KEY, String(newUser.id));
+      localStorage.setItem(SESSION_EMAIL_KEY, String(newUser.email || ''));
       return { account: newUser };
     }).then((res) => {
       if (res?.account?.id) {
@@ -339,20 +341,10 @@ export const api = {
         s.activeUserId = res.account.id;
         saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
+        localStorage.setItem(SESSION_EMAIL_KEY, String(res.account.email || ''));
       }
       return res;
     }),
-
-  switchActiveUser: (userId) => {
-    const s = loadLocal();
-    const target = s.users.find((u) => u.id === Number(userId));
-    if (target) {
-      s.activeUserId = target.id;
-      saveLocal(s);
-      localStorage.setItem(SESSION_KEY, String(target.id));
-    }
-    return target;
-  },
 
   getMarkets: () => request('/markets', {}, () => loadLocal().markets),
 

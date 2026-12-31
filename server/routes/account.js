@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import db from '../db.js';
-import { getPrimaryAccount } from '../utils.js';
+import { getAccountFromReq } from '../utils.js';
 
 const router = Router();
 
@@ -12,14 +12,8 @@ function sanitizeAccount(acc) {
 }
 
 router.get('/', (req, res) => {
-  const userId = req.query.userId ? Number(req.query.userId) : null;
-  const headerEmail = String(req.headers['x-user-email'] || '').trim().toLowerCase();
-  const account = userId
-    ? db.prepare('SELECT * FROM trading_accounts WHERE id = ?').get(userId)
-    : headerEmail
-    ? db.prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1').get(headerEmail) || getPrimaryAccount()
-    : getPrimaryAccount();
-  if (!account) return res.status(404).json({ error: 'Account not found.' });
+  const account = getAccountFromReq(req);
+  if (!account) return res.status(401).json({ error: 'Authentication required.' });
 
   const openStats = db
     .prepare(
@@ -127,8 +121,8 @@ router.post('/register', (req, res) => {
 });
 
 router.put('/', (req, res) => {
-  const account = getPrimaryAccount();
-  if (!account) return res.status(404).json({ error: 'Account not found.' });
+  const account = getAccountFromReq(req);
+  if (!account) return res.status(401).json({ error: 'Authentication required.' });
 
   const full_name =
     req.body.full_name !== undefined ? String(req.body.full_name).trim() : account.full_name;
@@ -139,7 +133,7 @@ router.put('/', (req, res) => {
     "UPDATE trading_accounts SET full_name = ?, phone = ?, email = ?, updated_at = datetime('now') WHERE id = ?"
   ).run(full_name, phone, email, account.id);
 
-  res.json(sanitizeAccount(getPrimaryAccount()));
+  res.json(sanitizeAccount(getAccountFromReq(req)));
 });
 
 export default router;

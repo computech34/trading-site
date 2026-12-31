@@ -29,11 +29,6 @@ export default function SettingsView({
         </div>
         <AdminView
           activeUserId={account?.id}
-          onUserSwitched={async (u) => {
-            setShowAdminPanel(false);
-            onNotify(`Switched to ${u.full_name}`, 'success');
-            await onRefresh();
-          }}
           onRefresh={onRefresh}
           onNotify={onNotify}
         />

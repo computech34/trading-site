@@ -1,22 +1,12 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { getPrimaryAccount, nextRef, round2 } from '../utils.js';
+import { getAccountFromReq, nextRef, round2 } from '../utils.js';
 
 const router = Router();
 
-function getAccountFromReq(req) {
-  const email = String(req.headers['x-user-email'] || '').trim().toLowerCase();
-  if (email) {
-    const byEmail = db
-      .prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1')
-      .get(email);
-    if (byEmail) return byEmail;
-  }
-  return getPrimaryAccount();
-}
-
 router.get('/', (req, res) => {
   const account = getAccountFromReq(req);
+  if (!account) return res.status(401).json({ error: 'Authentication required.' });
   const { status = '' } = req.query;
   const conditions = ['account_id = ?'];
   const params = [account.id];
@@ -59,6 +49,7 @@ router.post('/', (req, res) => {
   db.exec('BEGIN');
   try {
     const account = getAccountFromReq(req);
+    if (!account) throw new Error('Authentication required.');
     if (account.balance < numStake) {
       throw new Error(`Insufficient balance (Available: KSh ${account.balance.toFixed(2)}).`);
     }
@@ -86,7 +77,7 @@ router.post('/', (req, res) => {
     db.exec('COMMIT');
 
     const trade = db.prepare('SELECT * FROM trades WHERE id = ?').get(ins.lastInsertRowid);
-    const updatedAcc = getPrimaryAccount();
+    const updatedAcc = getAccountFromReq(req);
     res.status(201).json({ trade, account: updatedAcc });
   } catch (err) {
     db.exec('ROLLBACK');
@@ -100,7 +91,11 @@ router.post('/:id/close', (req, res) => {
 
   db.exec('BEGIN');
   try {
-    const trade = db.prepare("SELECT * FROM trades WHERE id = ? AND status = 'OPEN'").get(id);
+    const account = getAccountFromReq(req);
+    if (!account) throw new Error('Authentication required.');
+    const trade = db
+      .prepare("SELECT * FROM trades WHERE id = ? AND account_id = ? AND status = 'OPEN'")
+      .get(id, account.id);
     if (!trade) throw new Error('Open trade not found.');
 
     const exit = Number(exit_price);
@@ -139,7 +134,7 @@ router.post('/:id/close', (req, res) => {
     db.exec('COMMIT');
 
     const closedTrade = db.prepare('SELECT * FROM trades WHERE id = ?').get(id);
-    const updatedAcc = getPrimaryAccount();
+    const updatedAcc = getAccountFromReq(req);
     res.json({ trade: closedTrade, account: updatedAcc });
   } catch (err) {
     db.exec('ROLLBACK');

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ShieldCheck, UserPlus, Save, ArrowRightLeft, Search } from 'lucide-react';
+import { ShieldCheck, UserPlus, Save, Search } from 'lucide-react';
 import { api, formatKsh } from '../api';
 
-export default function AdminView({ activeUserId, onUserSwitched, onRefresh, onNotify }) {
+export default function AdminView({ activeUserId, onRefresh, onNotify }) {
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
   const [draftBalances, setDraftBalances] = useState({});
@@ -72,11 +72,6 @@ export default function AdminView({ activeUserId, onUserSwitched, onRefresh, onN
     } finally {
       setCreating(false);
     }
-  }
-
-  function handleSwitchUser(user) {
-    api.switchActiveUser(user.id);
-    onUserSwitched?.(user);
   }
 
   const filtered = users.filter((u) => {
@@ -294,17 +289,6 @@ export default function AdminView({ activeUserId, onUserSwitched, onRefresh, onN
                           <Save size={13} />
                           {savingId === u.id ? 'Saving...' : 'Save'}
                         </button>
-                        {!isCurrent && (
-                          <button
-                            className="btn btn-secondary"
-                            style={{ padding: '6px 10px', fontSize: '0.78rem' }}
-                            onClick={() => handleSwitchUser(u)}
-                            title="Preview app as this user"
-                          >
-                            <ArrowRightLeft size={13} />
-                            Use
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>

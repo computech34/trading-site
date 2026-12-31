@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { getPrimaryAccount, nextRef, round2 } from '../utils.js';
+import { getAccountFromReq, nextRef, round2 } from '../utils.js';
 
 const router = Router();
 const PAYHERO_BASE = 'https://backend.payhero.co.ke/api/v2';
@@ -10,17 +10,6 @@ function getPayheroConfig() {
   const channelId = process.env.PAYHERO_CHANNEL_ID || '';
   const callbackUrl = process.env.PAYHERO_CALLBACK_URL || '';
   return { basicAuth, channelId, callbackUrl };
-}
-
-function getAccountFromReq(req) {
-  const email = String(req.headers['x-user-email'] || '').trim().toLowerCase();
-  if (email) {
-    const byEmail = db
-      .prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1')
-      .get(email);
-    if (byEmail) return byEmail;
-  }
-  return getPrimaryAccount();
 }
 
 function creditCompletedTransaction(txRef, mpesaReceipt) {
@@ -56,6 +45,7 @@ function creditCompletedTransaction(txRef, mpesaReceipt) {
 
 router.get('/transactions', (req, res) => {
   const account = getAccountFromReq(req);
+  if (!account) return res.status(401).json({ error: 'Authentication required.' });
   const rows = db
     .prepare(
       'SELECT * FROM wallet_transactions WHERE account_id = ? ORDER BY id DESC LIMIT 200'
@@ -85,6 +75,7 @@ router.post('/payhero/stk', async (req, res) => {
   }
 
   const account = getAccountFromReq(req);
+  if (!account) return res.status(401).json({ error: 'Authentication required.' });
   const txRef = nextRef('TXN', 'wallet_transactions');
 
   try {
@@ -222,6 +213,7 @@ router.post('/deposit', (req, res) => {
   db.exec('BEGIN');
   try {
     const account = getAccountFromReq(req);
+    if (!account) throw new Error('Authentication required.');
     db.prepare(
       "UPDATE trading_accounts SET balance = balance + ?, updated_at = datetime('now') WHERE id = ?"
     ).run(numAmount, account.id);
@@ -269,6 +261,7 @@ router.post('/withdraw', (req, res) => {
   db.exec('BEGIN');
   try {
     const account = getAccountFromReq(req);
+    if (!account) throw new Error('Authentication required.');
     if (account.balance < numAmount) {
       throw new Error(`Insufficient balance (Available: KSh ${account.balance.toFixed(2)}).`);
     }
