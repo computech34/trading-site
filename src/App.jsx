@@ -14,6 +14,7 @@ import { api, formatKsh } from './api';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
+import TradeResultModal from './components/TradeResultModal';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -49,6 +50,11 @@ export default function App() {
   const [walletTxs, setWalletTxs] = useState([]);
   const [referralData, setReferralData] = useState(null);
   const [toast, setToast] = useState(null);
+  const [tradeExpiries, setTradeExpiries] = useState({});
+  const [nowMs, setNowMs] = useState(Date.now());
+  const [tradeResult, setTradeResult] = useState(null);
+  const marketsRef = useRef([]);
+  const closingIdsRef = useRef(new Set());
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -144,6 +150,14 @@ export default function App() {
     return () => clearInterval(timer);
   }, [markets.length]);
 
+  useEffect(() => {
+    marketsRef.current = markets;
+  }, [markets]);
+
+  const registerTradeExpiry = useCallback((tradeId) => {
+    setTradeExpiries((prev) => ({ ...prev, [tradeId]: Date.now() + 10000 }));
+  }, []);
+
   function handleDemoTradeOpen(order) {
     if (demoBalance < order.stake) {
       notify(`Insufficient Demo balance (${formatKsh(demoBalance)})`, 'error');
@@ -162,26 +176,77 @@ export default function App() {
       },
       ...prev,
     ]);
-    notify(`Demo ${order.direction} ${order.symbol} opened`, 'success');
+    registerTradeExpiry(id);
+    notify(`Demo ${order.direction} ${order.symbol} opened (10s)`, 'success');
   }
 
-  function handleDemoTradeClose(id, exitPrice) {
+  const handleDemoTradeClose = useCallback((id, exitPrice) => {
     const target = demoTrades.find((t) => t.id === id && t.status === 'OPEN');
     if (!target) return;
     const ratio = (exitPrice - target.entry_price) / target.entry_price;
     const signed = target.direction === 'BUY' ? ratio : -ratio;
     const pnl = Math.max(-target.stake, round2(target.stake * target.leverage * signed));
-    setDemoBalance((b) => round2(b + target.stake + pnl));
-    setDemoTrades((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, exit_price: exitPrice, pnl, status: 'CLOSED' } : t
-      )
-    );
-    notify(
-      `Demo closed ${target.symbol}: ${pnl >= 0 ? '+' : ''}${formatKsh(pnl)}`,
-      pnl >= 0 ? 'success' : 'error'
-    );
-  }
+    const newBal = round2(demoBalance + target.stake + pnl);
+    setDemoBalance(newBal);
+    const closed = { ...target, exit_price: exitPrice, pnl, status: 'CLOSED' };
+    setDemoTrades((prev) => prev.map((t) => (t.id === id ? closed : t)));
+    setTradeExpiries((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setTradeResult({ ...closed, newBalance: newBal });
+  }, [demoTrades, demoBalance]);
+
+  // 10-second auto-close countdown & settlement loop
+  useEffect(() => {
+    const openEntries = Object.entries(tradeExpiries);
+    if (openEntries.length === 0) return;
+
+    const timer = setInterval(async () => {
+      const currentNow = Date.now();
+      setNowMs(currentNow);
+
+      for (const [idStr, expiresAt] of openEntries) {
+        const id = Number(idStr);
+        if (currentNow < expiresAt || closingIdsRef.current.has(id)) continue;
+
+        const isDemo = demoTrades.some((t) => t.id === id && t.status === 'OPEN');
+        const realTrade = trades.find((t) => t.id === id && t.status === 'OPEN');
+        const tradeObj = isDemo
+          ? demoTrades.find((t) => t.id === id && t.status === 'OPEN')
+          : realTrade;
+
+        if (!tradeObj) continue;
+
+        closingIdsRef.current.add(id);
+        const liveMkt = marketsRef.current.find((m) => m.symbol === tradeObj.symbol);
+        const exitPrice = liveMkt ? liveMkt.price : tradeObj.entry_price;
+
+        if (isDemo) {
+          handleDemoTradeClose(id, exitPrice);
+          closingIdsRef.current.delete(id);
+        } else {
+          try {
+            const res = await api.closeTrade(id, exitPrice);
+            setTradeExpiries((prev) => {
+              const next = { ...prev };
+              delete next[id];
+              return next;
+            });
+            setTradeResult({ ...res.trade, newBalance: res.account.balance });
+            await refreshData();
+          } catch (err) {
+            notify(err.message, 'error');
+          } finally {
+            closingIdsRef.current.delete(id);
+          }
+        }
+      }
+    }, 250);
+
+    return () => clearInterval(timer);
+  }, [tradeExpiries, demoTrades, trades, handleDemoTradeClose, refreshData, notify]);
 
   const activeTrades = accountMode === 'DEMO' ? demoTrades : trades;
   const openCount = activeTrades.filter((t) => t.status === 'OPEN').length;
@@ -291,6 +356,10 @@ export default function App() {
               markets={markets}
               candlesMap={candlesMap}
               trades={activeTrades}
+              tradeExpiries={tradeExpiries}
+              nowMs={nowMs}
+              onTradeOpened={registerTradeExpiry}
+              onRealTradeClosed={(res) => setTradeResult({ ...res.trade, newBalance: res.account.balance })}
               onDemoTradeOpen={handleDemoTradeOpen}
               onDemoTradeClose={handleDemoTradeClose}
               onRefresh={refreshData}
@@ -362,6 +431,7 @@ export default function App() {
         </main>
       </div>
 
+      <TradeResultModal result={tradeResult} onClose={() => setTradeResult(null)} />
       {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
     </div>
   );

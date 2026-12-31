@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { TrendingUp, TrendingDown, ShieldAlert, XCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown, ShieldAlert, XCircle, Clock } from 'lucide-react';
 import { api, formatKsh, formatPrice } from '../api';
 import LiveChart from './LiveChart';
 
@@ -12,6 +12,10 @@ export default function TradingTerminal({
   markets,
   candlesMap,
   trades,
+  tradeExpiries = {},
+  nowMs = Date.now(),
+  onTradeOpened,
+  onRealTradeClosed,
   onDemoTradeOpen,
   onDemoTradeClose,
   onRefresh,
@@ -85,8 +89,9 @@ export default function TradingTerminal({
         stop_loss: stopLoss,
         take_profit: takeProfit,
       });
+      onTradeOpened?.(res.trade.id);
       onNotify(
-        `Opened ${res.trade.direction} ${res.trade.symbol} (${formatKsh(res.trade.stake)})`,
+        `Opened ${res.trade.direction} ${res.trade.symbol} (${formatKsh(res.trade.stake)}) • 10s`,
         'success'
       );
       setStopLoss('');
@@ -110,11 +115,7 @@ export default function TradingTerminal({
 
     try {
       const res = await api.closeTrade(trade.id, exitPrice);
-      const pnl = res.trade.pnl;
-      onNotify(
-        `Closed ${trade.symbol}: ${pnl >= 0 ? '+' : ''}${formatKsh(pnl)}`,
-        pnl >= 0 ? 'success' : 'error'
-      );
+      onRealTradeClosed?.(res);
       await onRefresh();
     } catch (err) {
       onNotify(err.message, 'error');
@@ -248,14 +249,21 @@ export default function TradingTerminal({
                           </td>
                           {posTab === 'OPEN' && (
                             <td>
-                              <button
-                                className="btn btn-secondary"
-                                style={{ padding: '5px 10px', fontSize: '0.75rem' }}
-                                onClick={() => handleCloseTrade(t)}
-                              >
-                                <XCircle size={13} />
-                                Close
-                              </button>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                {tradeExpiries[t.id] && (
+                                  <span className="badge badge-gold mono">
+                                    {Math.max(0, Math.ceil((tradeExpiries[t.id] - nowMs) / 1000))}s
+                                  </span>
+                                )}
+                                <button
+                                  className="btn btn-secondary"
+                                  style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                                  onClick={() => handleCloseTrade(t)}
+                                >
+                                  <XCircle size={13} />
+                                  Close
+                                </button>
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -278,9 +286,14 @@ export default function TradingTerminal({
             }}
           >
             <strong style={{ fontSize: '0.98rem' }}>{selectedMarket?.symbol} Order</strong>
-            <span className={`badge ${accountMode === 'DEMO' ? 'badge-gold' : 'badge-buy'}`}>
-              {accountMode} MODE
-            </span>
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <span className="badge badge-blue" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Clock size={11} /> 10s
+              </span>
+              <span className={`badge ${accountMode === 'DEMO' ? 'badge-gold' : 'badge-buy'}`}>
+                {accountMode}
+              </span>
+            </div>
           </div>
 
           <div style={{ marginBottom: 12 }}>
