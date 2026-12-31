@@ -16,6 +16,7 @@ import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
 import AdminView from './components/AdminView';
+import ActiveTradeCard from './components/ActiveTradeCard';
 import TradeResultModal from './components/TradeResultModal';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -55,6 +56,7 @@ export default function App() {
   const [tradeExpiries, setTradeExpiries] = useState({});
   const [nowMs, setNowMs] = useState(Date.now());
   const [tradeResult, setTradeResult] = useState(null);
+  const [hiddenProcessingIds, setHiddenProcessingIds] = useState({});
   const marketsRef = useRef([]);
   const closingIdsRef = useRef(new Set());
 
@@ -254,6 +256,13 @@ export default function App() {
   const openCount = activeTrades.filter((t) => t.status === 'OPEN').length;
   const displayBalance = accountMode === 'DEMO' ? demoBalance : account?.balance;
 
+  const processingTrade = activeTrades.find(
+    (t) => t.status === 'OPEN' && tradeExpiries[t.id] && !hiddenProcessingIds[t.id]
+  );
+  const processingLivePrice = processingTrade
+    ? markets.find((m) => m.symbol === processingTrade.symbol)?.price
+    : null;
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -452,6 +461,16 @@ export default function App() {
         </main>
       </div>
 
+      <ActiveTradeCard
+        trade={processingTrade}
+        livePrice={processingLivePrice}
+        expiresAt={processingTrade ? tradeExpiries[processingTrade.id] : null}
+        nowMs={nowMs}
+        onDismiss={() =>
+          processingTrade &&
+          setHiddenProcessingIds((prev) => ({ ...prev, [processingTrade.id]: true }))
+        }
+      />
       <TradeResultModal result={tradeResult} onClose={() => setTradeResult(null)} />
       {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
     </div>
