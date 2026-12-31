@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import db from '../db.js';
 import { getPrimaryAccount } from '../utils.js';
@@ -142,3 +143,112 @@ router.put('/', (req, res) => {
 });
 
 export default router;
+
+router.post('/forgot-password', async (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  if (!email) {
+    return res.status(400).json({ error: 'Email address is required.' });
+  }
+
+  const acc = db
+    .prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1')
+    .get(email);
+  if (!acc) {
+    return res.status(404).json({ error: 'No account found with that email address.' });
+  }
+
+  const code = String(crypto.randomInt(100000, 999999));
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+  db.prepare(
+    'INSERT INTO password_resets (account_id, email, code, expires_at) VALUES (?, ?, ?, ?)'
+  ).run(acc.id, email, code, expiresAt);
+
+  const resendKey = process.env.RESEND_API_KEY || '';
+  if (resendKey) {
+    try {
+      const fromAddr = process.env.RESEND_FROM || 'Chartovia <onboarding@resend.dev>';
+      const mailRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromAddr,
+          to: [acc.email],
+          subject: 'Chartovia Password Reset Code',
+          html: `<p>Hello ${acc.full_name},</p><p>Your Chartovia password reset code is: <strong style="font-size:20px">${code}</strong></p><p>This code expires in 15 minutes.</p>`,
+        }),
+      });
+      if (!mailRes.ok) {
+        const errBody = await mailRes.text();
+        return res.status(500).json({ error: `Email delivery failed: ${errBody}` });
+      }
+      return res.json({
+        sent: true,
+        emailSent: true,
+        message: `A 6-digit reset code has been sent to ${acc.email}.`,
+      });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to send reset email.' });
+    }
+  }
+
+  res.json({
+    sent: true,
+    emailSent: false,
+    message: `Reset code generated for ${acc.email}. (Set RESEND_API_KEY on Railway to send via live email.)`,
+    demo_code: code,
+  });
+});
+
+router.post('/reset-password', (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const code = String(req.body.code || '').trim();
+  const pw = String(req.body.new_password || '');
+
+  if (!email || !code) {
+    return res.status(400).json({ error: 'Email and reset code are required.' });
+  }
+  if (
+    pw.length < 8 ||
+    !/[A-Z]/.test(pw) ||
+    !/[a-z]/.test(pw) ||
+    !/[0-9]/.test(pw) ||
+    !/[^A-Za-z0-9]/.test(pw)
+  ) {
+    return res.status(400).json({
+      error:
+        'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+    });
+  }
+
+  const resetRow = db
+    .prepare(
+      `SELECT * FROM password_resets
+       WHERE LOWER(email) = ? AND code = ? AND used = 0
+       ORDER BY id DESC LIMIT 1`
+    )
+    .get(email, code);
+
+  if (!resetRow) {
+    return res.status(400).json({ error: 'Invalid reset code.' });
+  }
+  if (new Date(resetRow.expires_at) < new Date()) {
+    return res.status(400).json({ error: 'Reset code has expired. Request a new one.' });
+  }
+
+  db.exec('BEGIN');
+  try {
+    db.prepare(
+      "UPDATE trading_accounts SET password = ?, updated_at = datetime('now') WHERE id = ?"
+    ).run(pw, resetRow.account_id);
+    db.prepare('UPDATE password_resets SET used = 1 WHERE id = ?').run(resetRow.id);
+    db.exec('COMMIT');
+    res.json({ reset: true, message: 'Password updated! You can now sign in.' });
+  } catch (err) {
+    db.exec('ROLLBACK');
+    res.status(500).json({ error: err.message || 'Failed to reset password.' });
+  }
+});

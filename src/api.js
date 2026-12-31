@@ -222,6 +222,41 @@ export const api = {
     localStorage.removeItem(SESSION_KEY);
   },
 
+  forgotPassword: (body) =>
+    request('/account/forgot-password', { method: 'POST', body: JSON.stringify(body) }, () => {
+      const s = loadLocal();
+      const email = String(body.email || '').trim().toLowerCase();
+      const user = s.users.find((u) => (u.email || '').toLowerCase() === email);
+      if (!user) throw new Error('No account found with that email address.');
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      s.resets = s.resets || {};
+      s.resets[email] = { code, expiresAt: Date.now() + 15 * 60 * 1000 };
+      saveLocal(s);
+      return {
+        sent: true,
+        emailSent: false,
+        message: `Reset code generated for ${user.email}.`,
+        demo_code: code,
+      };
+    }),
+
+  resetPassword: (body) =>
+    request('/account/reset-password', { method: 'POST', body: JSON.stringify(body) }, () => {
+      const s = loadLocal();
+      const email = String(body.email || '').trim().toLowerCase();
+      const rec = s.resets?.[email];
+      if (!rec || rec.code !== String(body.code || '').trim()) {
+        throw new Error('Invalid reset code.');
+      }
+      if (Date.now() > rec.expiresAt) throw new Error('Reset code expired.');
+      const user = s.users.find((u) => (u.email || '').toLowerCase() === email);
+      if (!user) throw new Error('Account not found.');
+      user.password = String(body.new_password);
+      delete s.resets[email];
+      saveLocal(s);
+      return { reset: true, message: 'Password updated! You can now sign in.' };
+    }),
+
   login: (body) =>
     request('/account/login', { method: 'POST', body: JSON.stringify(body) }, () => {
       const s = loadLocal();
