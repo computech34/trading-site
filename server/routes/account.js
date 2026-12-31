@@ -77,8 +77,18 @@ router.post('/register', (req, res) => {
   if (!String(phone).trim()) {
     return res.status(400).json({ error: 'Phone number is required.' });
   }
-  if (String(password).length < 4) {
-    return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+  const pw = String(password || '');
+  if (
+    pw.length < 8 ||
+    !/[A-Z]/.test(pw) ||
+    !/[a-z]/.test(pw) ||
+    !/[0-9]/.test(pw) ||
+    !/[^A-Za-z0-9]/.test(pw)
+  ) {
+    return res.status(400).json({
+      error:
+        'Password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+    });
   }
 
   const cleanRole = role === 'marketer' ? 'marketer' : 'user';

@@ -12,9 +12,22 @@ export default function AuthView({ onAuthenticated }) {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const pwChecks = [
+    { label: 'At least 8 characters', ok: password.length >= 8 },
+    { label: 'At least 1 uppercase letter (A-Z)', ok: /[A-Z]/.test(password) },
+    { label: 'At least 1 lowercase letter (a-z)', ok: /[a-z]/.test(password) },
+    { label: 'At least 1 number (0-9)', ok: /[0-9]/.test(password) },
+    { label: 'At least 1 special character (!@#$...)', ok: /[^A-Za-z0-9]/.test(password) },
+  ];
+  const isStrongPassword = pwChecks.every((c) => c.ok);
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    if (mode === 'REGISTER' && !isStrongPassword) {
+      setError('Please meet all password security requirements.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res =
@@ -164,11 +177,38 @@ export default function AuthView({ onAuthenticated }) {
             <input
               className="dark-input"
               type="password"
-              placeholder="••••••"
+              placeholder={mode === 'REGISTER' ? 'Strong password (e.g. Promax@2026)' : '••••••'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
+            {mode === 'REGISTER' && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  fontSize: '0.74rem',
+                }}
+              >
+                {pwChecks.map((c) => (
+                  <div
+                    key={c.label}
+                    style={{
+                      color: c.ok ? 'var(--green)' : 'var(--text-secondary)',
+                      fontWeight: c.ok ? 600 : 400,
+                    }}
+                  >
+                    {c.ok ? '✓' : '○'} {c.label}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <button

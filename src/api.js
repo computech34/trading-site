@@ -190,8 +190,17 @@ export const api = {
       if (!String(body.full_name || '').trim()) throw new Error('Full name is required.');
       if (!username) throw new Error('Username is required.');
       if (!String(body.phone || '').trim()) throw new Error('Phone number is required.');
-      if (String(body.password || '').length < 4) {
-        throw new Error('Password must be at least 4 characters.');
+      const pw = String(body.password || '');
+      if (
+        pw.length < 8 ||
+        !/[A-Z]/.test(pw) ||
+        !/[a-z]/.test(pw) ||
+        !/[0-9]/.test(pw) ||
+        !/[^A-Za-z0-9]/.test(pw)
+      ) {
+        throw new Error(
+          'Password must be at least 8 characters with uppercase, lowercase, number, and special character.'
+        );
       }
       if (s.users.some((u) => u.username.toLowerCase() === username)) {
         throw new Error('Username already exists.');
