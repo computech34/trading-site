@@ -1,4 +1,10 @@
-const BASE = '/api';
+const REMOTE_API = 'https://chartovia-api-production.up.railway.app/api';
+const BASE =
+  typeof window !== 'undefined' &&
+  window.location.hostname !== 'localhost' &&
+  window.location.hostname !== '127.0.0.1'
+    ? REMOTE_API
+    : '/api';
 const STORAGE_KEY = 'promaxfx_local_state_v2';
 const SESSION_KEY = 'promaxfx_session_uid';
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -156,14 +162,17 @@ function getActiveUser(state) {
 }
 
 let useLocalMode =
-  typeof window !== 'undefined' &&
-  (window.location.hostname.endsWith('github.io') || window.location.protocol === 'file:');
+  typeof window !== 'undefined' && window.location.protocol === 'file:';
 
 async function request(path, options = {}, localFallback) {
   if (!useLocalMode) {
     try {
       const s = loadLocal();
-      const activeEmail = getActiveUser(s)?.email || '';
+      const sessionId = localStorage.getItem(SESSION_KEY);
+      const activeEmail =
+        (sessionId && s.users.find((u) => u.id === Number(sessionId))?.email) ||
+        getActiveUser(s)?.email ||
+        '';
       const res = await fetch(`${BASE}${path}`, {
         headers: {
           'Content-Type': 'application/json',
@@ -233,6 +242,9 @@ export const api = {
     }).then((res) => {
       if (res?.account?.id) {
         const s = loadLocal();
+        if (!s.users.some((u) => u.id === res.account.id)) {
+          s.users.push(res.account);
+        }
         s.activeUserId = res.account.id;
         saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
@@ -285,6 +297,12 @@ export const api = {
       return { account: newUser };
     }).then((res) => {
       if (res?.account?.id) {
+        const s = loadLocal();
+        if (!s.users.some((u) => u.id === res.account.id)) {
+          s.users.push(res.account);
+        }
+        s.activeUserId = res.account.id;
+        saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
       }
       return res;

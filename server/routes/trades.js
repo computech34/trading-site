@@ -4,8 +4,19 @@ import { getPrimaryAccount, nextRef, round2 } from '../utils.js';
 
 const router = Router();
 
+function getAccountFromReq(req) {
+  const email = String(req.headers['x-user-email'] || '').trim().toLowerCase();
+  if (email) {
+    const byEmail = db
+      .prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1')
+      .get(email);
+    if (byEmail) return byEmail;
+  }
+  return getPrimaryAccount();
+}
+
 router.get('/', (req, res) => {
-  const account = getPrimaryAccount();
+  const account = getAccountFromReq(req);
   const { status = '' } = req.query;
   const conditions = ['account_id = ?'];
   const params = [account.id];
@@ -47,7 +58,7 @@ router.post('/', (req, res) => {
 
   db.exec('BEGIN');
   try {
-    const account = getPrimaryAccount();
+    const account = getAccountFromReq(req);
     if (account.balance < numStake) {
       throw new Error(`Insufficient balance (Available: KSh ${account.balance.toFixed(2)}).`);
     }

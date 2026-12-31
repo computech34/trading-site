@@ -12,8 +12,11 @@ function sanitizeAccount(acc) {
 
 router.get('/', (req, res) => {
   const userId = req.query.userId ? Number(req.query.userId) : null;
+  const headerEmail = String(req.headers['x-user-email'] || '').trim().toLowerCase();
   const account = userId
     ? db.prepare('SELECT * FROM trading_accounts WHERE id = ?').get(userId)
+    : headerEmail
+    ? db.prepare('SELECT * FROM trading_accounts WHERE LOWER(email) = ? LIMIT 1').get(headerEmail) || getPrimaryAccount()
     : getPrimaryAccount();
   if (!account) return res.status(404).json({ error: 'Account not found.' });
 
