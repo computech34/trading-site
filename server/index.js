@@ -8,6 +8,7 @@ import marketsRouter from './routes/markets.js';
 import tradesRouter from './routes/trades.js';
 import walletRouter from './routes/wallet.js';
 import referralsRouter from './routes/referrals.js';
+import adminRouter from './routes/admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -25,6 +26,7 @@ app.use('/api/markets', marketsRouter);
 app.use('/api/trades', tradesRouter);
 app.use('/api/wallet', walletRouter);
 app.use('/api/referrals', referralsRouter);
+app.use('/api/admin', adminRouter);
 
 const rootDir = path.resolve(__dirname, '..');
 const assetsDir = path.join(rootDir, 'assets');

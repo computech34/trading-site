@@ -9,11 +9,13 @@ import {
   Moon,
   History,
   Layers,
+  ShieldCheck,
 } from 'lucide-react';
 import { api, formatKsh } from './api';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
+import AdminView from './components/AdminView';
 import TradeResultModal from './components/TradeResultModal';
 
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -283,7 +285,7 @@ export default function App() {
           <div className="wallet-pill">
             <div>
               <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                {accountMode} Balance
+                {accountMode} • {account?.role === 'marketer' ? 'MARKETER' : 'USER'}
               </div>
               <div className="wallet-balance">{formatKsh(displayBalance)}</div>
             </div>
@@ -344,6 +346,13 @@ export default function App() {
           >
             <Users size={20} />
             <span>Affiliates</span>
+          </button>
+          <button
+            className={`rail-btn ${tab === 'admin' ? 'active' : ''}`}
+            onClick={() => setTab('admin')}
+          >
+            <ShieldCheck size={20} />
+            <span>Admin</span>
           </button>
         </nav>
 
@@ -427,6 +436,18 @@ export default function App() {
 
           {tab === 'referrals' && (
             <ReferralsView referralData={referralData} onNotify={notify} />
+          )}
+
+          {tab === 'admin' && (
+            <AdminView
+              activeUserId={account?.id}
+              onUserSwitched={async (u) => {
+                notify(`Switched to ${u.full_name} (${u.role.toUpperCase()})`, 'success');
+                await refreshData();
+              }}
+              onRefresh={refreshData}
+              onNotify={notify}
+            />
           )}
         </main>
       </div>

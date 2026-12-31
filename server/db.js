@@ -21,6 +21,7 @@ db.exec(`
     phone TEXT NOT NULL,
     email TEXT,
     account_tier TEXT NOT NULL DEFAULT 'Standard',
+    role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'marketer', 'admin')),
     balance REAL NOT NULL DEFAULT 0 CHECK(balance >= 0),
     referral_code TEXT NOT NULL UNIQUE,
     total_profit REAL NOT NULL DEFAULT 0,
@@ -88,19 +89,14 @@ db.exec(`
 
 const { count: accCount } = db.prepare('SELECT COUNT(*) AS count FROM trading_accounts').get();
 if (accCount === 0) {
-  db.prepare(
-    `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, balance, referral_code, total_profit)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    'trader.ke',
-    'Alex Kamau',
-    '0712345678',
-    'alex@promaxtrade.ke',
-    'Pro VIP',
-    25000,
-    'PROMAX-7821',
-    4350
+  const insAcc = db.prepare(
+    `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, role, balance, referral_code, total_profit)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
+  insAcc.run('trader.ke', 'Alex Kamau', '0712345678', 'alex@promaxtrade.ke', 'Pro VIP', 'user', 25000, 'PROMAX-7821', 4350);
+  insAcc.run('dennis.mkt', 'Dennis Kiprop', '0722110099', 'dennis@promaxtrade.ke', 'Marketer', 'marketer', 42000, 'PROMAX-MKT1', 9800);
+  insAcc.run('grace.m', 'Grace Mutua', '0733445566', 'grace@promaxtrade.ke', 'Standard', 'user', 8500, 'PROMAX-3310', 1200);
+  insAcc.run('kevin.mkt', 'Kevin Otieno', '0711998877', 'kevin@promaxtrade.ke', 'Marketer', 'marketer', 31500, 'PROMAX-MKT2', 6400);
 }
 
 const { count: mktCount } = db.prepare('SELECT COUNT(*) AS count FROM markets').get();
