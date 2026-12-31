@@ -1,20 +1,72 @@
-import { useState } from 'react';
-import { ArrowDownCircle, ArrowUpCircle, Smartphone } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { ArrowDownCircle, ArrowUpCircle, Smartphone, Loader2 } from 'lucide-react';
 import { api, formatKsh } from '../api';
 
 export default function WalletView({ account, transactions, onRefresh, onNotify }) {
   const [mode, setMode] = useState('DEPOSIT'); // 'DEPOSIT' | 'WITHDRAW'
   const [amount, setAmount] = useState('1000');
-  const [method, setMethod] = useState('M-Pesa');
+  const [method, setMethod] = useState('PayHero M-Pesa');
   const [phone, setPhone] = useState(account?.phone || '0712345678');
   const [mpesaCode, setMpesaCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [stkPending, setStkPending] = useState(null); // { reference, tx_ref, amount, phone }
+  const pollRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
+  }, []);
+
+  function startStatusPolling(reference, txRef) {
+    if (pollRef.current) clearInterval(pollRef.current);
+    let attempts = 0;
+
+    pollRef.current = setInterval(async () => {
+      attempts += 1;
+      try {
+        const res = await api.checkPayheroStatus(reference, txRef);
+        if (res.status === 'SUCCESS') {
+          clearInterval(pollRef.current);
+          setStkPending(null);
+          onNotify('M-Pesa payment confirmed and credited!', 'success');
+          await onRefresh();
+        } else if (res.status === 'FAILED' || attempts >= 20) {
+          clearInterval(pollRef.current);
+          setStkPending(null);
+          onNotify(
+            res.status === 'FAILED'
+              ? 'M-Pesa payment was cancelled or failed.'
+              : 'STK Push timed out. Check ledger for status.',
+            'error'
+          );
+          await onRefresh();
+        }
+      } catch {
+        // continue polling until timeout
+      }
+    }, 3000);
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      if (mode === 'DEPOSIT') {
+      if (mode === 'DEPOSIT' && method === 'PayHero M-Pesa') {
+        const res = await api.initiatePayheroStk({
+          amount: Number(amount),
+          phone,
+        });
+        setStkPending({
+          reference: res.reference,
+          tx_ref: res.tx_ref,
+          amount: Number(amount),
+          phone,
+        });
+        onNotify(`STK Push sent to ${phone}. Enter your M-Pesa PIN.`, 'success');
+        startStatusPolling(res.reference, res.tx_ref);
+        await onRefresh();
+      } else if (mode === 'DEPOSIT') {
         const res = await api.deposit({
           amount: Number(amount),
           method,
@@ -23,6 +75,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
         });
         onNotify(`Deposited ${formatKsh(res.transaction.amount)} via ${method}`, 'success');
         setMpesaCode('');
+        await onRefresh();
       } else {
         const res = await api.withdraw({
           amount: Number(amount),
@@ -30,8 +83,8 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
           phone,
         });
         onNotify(`Withdrew ${formatKsh(Math.abs(res.transaction.amount))} to ${phone}`, 'success');
+        await onRefresh();
       }
-      await onRefresh();
     } catch (err) {
       onNotify(err.message, 'error');
     } finally {
@@ -68,7 +121,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
       </div>
 
       <div className="wallet-grid">
-        {/* Left: M-Pesa Deposit / Withdraw Form */}
+        {/* Left: PayHero M-Pesa Deposit / Withdraw Form */}
         <section className="panel" style={{ padding: 18 }}>
           <div className="dir-switch">
             <button
@@ -76,6 +129,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
               className={`dir-btn buy ${mode === 'DEPOSIT' ? 'active' : ''}`}
               onClick={() => {
                 setMode('DEPOSIT');
+                setMethod('PayHero M-Pesa');
                 setAmount('1000');
               }}
             >
@@ -87,6 +141,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
               className={`dir-btn sell ${mode === 'WITHDRAW' ? 'active' : ''}`}
               onClick={() => {
                 setMode('WITHDRAW');
+                setMethod('M-Pesa');
                 setAmount('500');
               }}
             >
@@ -94,6 +149,27 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
               Withdraw
             </button>
           </div>
+
+          {stkPending && (
+            <div
+              style={{
+                background: 'var(--gold-bg)',
+                border: '1px solid var(--gold)',
+                borderRadius: 8,
+                padding: '10px 12px',
+                marginBottom: 12,
+                fontSize: '0.82rem',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, color: 'var(--gold)' }}>
+                <Loader2 size={15} />
+                Waiting for M-Pesa PIN on {stkPending.phone}
+              </div>
+              <div style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
+                Amount: {formatKsh(stkPending.amount)} • Ref: <code>{stkPending.reference}</code>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
@@ -103,7 +179,10 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
                 value={method}
                 onChange={(e) => setMethod(e.target.value)}
               >
-                <option value="M-Pesa">M-Pesa Mobile Money</option>
+                {mode === 'DEPOSIT' && (
+                  <option value="PayHero M-Pesa">PayHero M-Pesa (Real STK Push)</option>
+                )}
+                <option value="M-Pesa">M-Pesa Manual / Till</option>
                 <option value="Card">Visa / Mastercard</option>
                 <option value="Bank">Bank Transfer (PesaLink)</option>
               </select>
@@ -155,7 +234,7 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
                 <label className="field-label">M-Pesa Ref Code (Optional)</label>
                 <input
                   className="dark-input mono"
-                  placeholder="Auto-generated if blank"
+                  placeholder="e.g. UBK7X92M1P"
                   value={mpesaCode}
                   onChange={(e) => setMpesaCode(e.target.value.toUpperCase())}
                 />
@@ -165,11 +244,13 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
             <button
               type="submit"
               className={`btn ${mode === 'DEPOSIT' ? 'btn-buy' : 'btn-primary'}`}
-              disabled={submitting}
+              disabled={submitting || Boolean(stkPending)}
               style={{ marginTop: 4 }}
             >
               {submitting
-                ? 'Processing...'
+                ? 'Sending STK Push...'
+                : mode === 'DEPOSIT' && method === 'PayHero M-Pesa'
+                ? `Send M-Pesa STK (${formatKsh(Number(amount) || 0)})`
                 : mode === 'DEPOSIT'
                 ? `Deposit ${formatKsh(Number(amount) || 0)}`
                 : `Withdraw ${formatKsh(Number(amount) || 0)}`}
@@ -227,7 +308,17 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
                       {formatKsh(tx.amount)}
                     </td>
                     <td>
-                      <span className="badge badge-buy">{tx.status}</span>
+                      <span
+                        className={`badge ${
+                          tx.status === 'COMPLETED'
+                            ? 'badge-buy'
+                            : tx.status === 'PENDING'
+                            ? 'badge-gold'
+                            : 'badge-sell'
+                        }`}
+                      >
+                        {tx.status}
+                      </span>
                     </td>
                   </tr>
                 ))}

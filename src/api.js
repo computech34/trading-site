@@ -388,6 +388,20 @@ export const api = {
       return s.walletTransactions.filter((tx) => !tx.account_id || tx.account_id === acc.id);
     }),
 
+  initiatePayheroStk: (body) =>
+    request('/wallet/payhero/stk', { method: 'POST', body: JSON.stringify(body) }, () => {
+      throw new Error(
+        'Real PayHero M-Pesa STK Push requires the Node.js backend server with PAYHERO_BASIC_AUTH and PAYHERO_CHANNEL_ID configured.'
+      );
+    }),
+
+  checkPayheroStatus: (reference, txRef) =>
+    request(
+      `/wallet/payhero/status?reference=${encodeURIComponent(reference)}&txRef=${encodeURIComponent(txRef || '')}`,
+      {},
+      () => ({ status: 'QUEUED' })
+    ),
+
   deposit: (body) =>
     request('/wallet/deposit', { method: 'POST', body: JSON.stringify(body) }, () => {
       const s = loadLocal();
