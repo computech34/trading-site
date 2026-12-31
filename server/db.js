@@ -118,7 +118,7 @@ for (const adm of [
   if (!exists) {
     db.prepare(
       `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, role, password, balance, referral_code)
-       VALUES (?, ?, ?, ?, 'Admin', 'admin', '123456', 50000, ?)`
+       VALUES (?, ?, ?, ?, 'Admin', 'admin', '123456', 0, ?)`
     ).run(...adm);
   }
 }
@@ -129,12 +129,12 @@ if (accCount === 0) {
     `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, role, balance, referral_code, total_profit)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
-  insAcc.run('trader.ke', 'Alex Kamau', '0712345678', 'alex@chartovia.com', 'Pro VIP', 'user', 25000, 'CHV-7821', 4350);
-  insAcc.run('dennis.mkt', 'Dennis Kiprop', '0722110099', 'dennis@chartovia.com', 'Marketer', 'marketer', 42000, 'CHV-MKT1', 9800);
-  insAcc.run('grace.m', 'Grace Mutua', '0733445566', 'grace@chartovia.com', 'Standard', 'user', 8500, 'CHV-3310', 1200);
-  insAcc.run('kevin.mkt', 'Kevin Otieno', '0711998877', 'kevin@chartovia.com', 'Marketer', 'marketer', 31500, 'CHV-MKT2', 6400);
-  insAcc.run('mutwirielias', 'Elias Mutwiri', '0700000001', 'mutwirielias143@gmail.com', 'Admin', 'admin', 50000, 'CHV-ADM1', 0);
-  insAcc.run('shifymast', 'Shify Mast', '0700000002', 'shifymast36@gmail.com', 'Admin', 'admin', 50000, 'CHV-ADM2', 0);
+  insAcc.run('trader.ke', 'Alex Kamau', '0712345678', 'alex@chartovia.com', 'Pro VIP', 'user', 0, 'CHV-7821', 0);
+  insAcc.run('dennis.mkt', 'Dennis Kiprop', '0722110099', 'dennis@chartovia.com', 'Marketer', 'marketer', 0, 'CHV-MKT1', 0);
+  insAcc.run('grace.m', 'Grace Mutua', '0733445566', 'grace@chartovia.com', 'Standard', 'user', 0, 'CHV-3310', 0);
+  insAcc.run('kevin.mkt', 'Kevin Otieno', '0711998877', 'kevin@chartovia.com', 'Marketer', 'marketer', 0, 'CHV-MKT2', 0);
+  insAcc.run('mutwirielias', 'Elias Mutwiri', '0700000001', 'mutwirielias143@gmail.com', 'Admin', 'admin', 0, 'CHV-ADM1', 0);
+  insAcc.run('shifymast', 'Shify Mast', '0700000002', 'shifymast36@gmail.com', 'Admin', 'admin', 0, 'CHV-ADM2', 0);
 }
 
 const { count: mktCount } = db.prepare('SELECT COUNT(*) AS count FROM markets').get();

@@ -14,7 +14,7 @@ export default function AdminView({ activeUserId, onRefresh, onNotify }) {
     username: '',
     phone: '',
     role: 'user',
-    balance: '1000',
+    balance: '0',
   });
   const [creating, setCreating] = useState(false);
 
@@ -64,7 +64,7 @@ export default function AdminView({ activeUserId, onRefresh, onNotify }) {
         balance: Number(newUser.balance) || 0,
       });
       onNotify(`Added ${newUser.full_name} (${newUser.role})`, 'success');
-      setNewUser({ full_name: '', username: '', phone: '', role: 'user', balance: '1000' });
+      setNewUser({ full_name: '', username: '', phone: '', role: 'user', balance: '0' });
       await loadUsers();
       await onRefresh();
     } catch (err) {
