@@ -9,7 +9,6 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState('user');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -40,7 +39,7 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
               username,
               phone,
               password,
-              role,
+              role: 'user',
             });
       onAuthenticated(res.account);
     } catch (err) {
@@ -157,17 +156,6 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
                   required
                 />
               </div>
-              <div>
-                <label className="field-label">Account Role</label>
-                <select
-                  className="dark-input"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                >
-                  <option value="user">Trader (Standard User)</option>
-                  <option value="marketer">Marketer (Affiliate Partner)</option>
-                </select>
-              </div>
             </>
           )}
 
@@ -236,7 +224,7 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
             {submitting
               ? 'Please wait...'
               : mode === 'LOGIN'
-              ? 'Sign In to Terminal'
+              ? 'Sign In'
               : 'Create Account'}
           </button>
         </form>
@@ -253,15 +241,7 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
                 style={{ padding: '6px 10px' }}
                 onClick={() => fillDemo('trader.ke')}
               >
-                User: trader.ke
-              </button>
-              <button
-                type="button"
-                className="chip-btn"
-                style={{ padding: '6px 10px' }}
-                onClick={() => fillDemo('dennis.mkt')}
-              >
-                Marketer: dennis.mkt
+                Demo User: trader.ke
               </button>
             </div>
           </div>

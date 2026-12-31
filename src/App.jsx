@@ -450,8 +450,8 @@ export default function App() {
 
           <div className="wallet-pill">
             <div>
-              <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
-                {accountMode} • {account?.role === 'marketer' ? 'MARKETER' : 'USER'}
+                <div style={{ fontSize: '0.62rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                {accountMode} Balance
               </div>
               <div className="wallet-balance">{formatKsh(displayBalance)}</div>
             </div>
