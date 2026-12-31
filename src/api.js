@@ -8,6 +8,7 @@ const BASE =
 const STORAGE_KEY = 'promaxfx_local_state_v2';
 const SESSION_KEY = 'promaxfx_session_uid';
 const SESSION_EMAIL_KEY = 'promaxfx_session_email';
+const SESSION_TOKEN_KEY = 'chartovia_session_token';
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export const ADMIN_EMAILS = [
@@ -170,9 +171,11 @@ async function request(path, options = {}, localFallback) {
     try {
       const sessionId = localStorage.getItem(SESSION_KEY) || '';
       const sessionEmail = localStorage.getItem(SESSION_EMAIL_KEY) || '';
+      const sessionToken = localStorage.getItem(SESSION_TOKEN_KEY) || '';
       const res = await fetch(`${BASE}${path}`, {
         headers: {
           'Content-Type': 'application/json',
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
           ...(sessionId ? { 'x-user-id': sessionId } : {}),
           ...(sessionEmail ? { 'x-user-email': sessionEmail } : {}),
           ...options.headers,
@@ -214,12 +217,14 @@ export const api = {
   getSessionUserId: () => {
     const val = localStorage.getItem(SESSION_KEY);
     const email = localStorage.getItem(SESSION_EMAIL_KEY);
-    return val && email ? Number(val) : null;
+    const token = localStorage.getItem(SESSION_TOKEN_KEY);
+    return val && email && token ? Number(val) : null;
   },
 
   logout: () => {
     localStorage.removeItem(SESSION_KEY);
     localStorage.removeItem(SESSION_EMAIL_KEY);
+    localStorage.removeItem(SESSION_TOKEN_KEY);
   },
 
   forgotPassword: (body) =>
@@ -285,6 +290,7 @@ export const api = {
         saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
         localStorage.setItem(SESSION_EMAIL_KEY, String(res.account.email || ''));
+        if (res.token) localStorage.setItem(SESSION_TOKEN_KEY, res.token);
       }
       return res;
     }),
@@ -343,6 +349,7 @@ export const api = {
         saveLocal(s);
         localStorage.setItem(SESSION_KEY, String(res.account.id));
         localStorage.setItem(SESSION_EMAIL_KEY, String(res.account.email || ''));
+        if (res.token) localStorage.setItem(SESSION_TOKEN_KEY, res.token);
       }
       return res;
     }),

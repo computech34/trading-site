@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import db from '../db.js';
-import { nextRef, round2 } from '../utils.js';
+import { getAccountFromReq, nextRef, round2 } from '../utils.js';
 
 const router = Router();
 const ADMIN_EMAILS = new Set([
@@ -9,8 +9,9 @@ const ADMIN_EMAILS = new Set([
 ]);
 
 router.use((req, res, next) => {
-  const callerEmail = String(req.headers['x-user-email'] || '').trim().toLowerCase();
-  if (!ADMIN_EMAILS.has(callerEmail)) {
+  const caller = getAccountFromReq(req);
+  const callerEmail = String(caller?.email || '').trim().toLowerCase();
+  if (!caller || caller.role !== 'admin' || !ADMIN_EMAILS.has(callerEmail)) {
     return res.status(403).json({ error: 'Admin access restricted to authorized emails.' });
   }
   next();

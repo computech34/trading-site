@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import db from '../db.js';
-import { getAccountFromReq } from '../utils.js';
+import { getAccountFromReq, signSessionToken } from '../utils.js';
 
 const router = Router();
 
@@ -53,7 +53,7 @@ router.post('/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid username/phone or password.' });
   }
 
-  res.json({ account: sanitizeAccount(acc) });
+  res.json({ account: sanitizeAccount(acc), token: signSessionToken(acc) });
 });
 
 router.post('/register', (req, res) => {
@@ -111,7 +111,7 @@ router.post('/register', (req, res) => {
     const created = db
       .prepare('SELECT * FROM trading_accounts WHERE id = ?')
       .get(ins.lastInsertRowid);
-    res.status(201).json({ account: sanitizeAccount(created) });
+    res.status(201).json({ account: sanitizeAccount(created), token: signSessionToken(created) });
   } catch (err) {
     if (String(err.message).includes('UNIQUE')) {
       return res.status(409).json({ error: 'Username already exists.' });
