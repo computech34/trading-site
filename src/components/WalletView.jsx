@@ -206,6 +206,11 @@ export default function WalletView({ account, transactions, onRefresh, onNotify 
               <label className="field-label">
                 Amount (KSh) — Min {mode === 'DEPOSIT' ? 'KSh 100' : 'KSh 500'}
               </label>
+              {mode === 'WITHDRAW' && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  Withdrawals apply to your Real Account balance only. Demo funds cannot be withdrawn.
+                </div>
+              )}
               <input
                 className="dark-input mono"
                 type="number"

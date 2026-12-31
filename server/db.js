@@ -123,6 +123,21 @@ for (const adm of [
   }
 }
 
+// Ensure seeded accounts without completed PayHero deposits start at KSh 0.00
+db.exec(`
+  UPDATE trading_accounts
+  SET balance = 0, total_profit = 0
+  WHERE username IN ('trader.ke', 'dennis.mkt', 'grace.m', 'kevin.mkt', 'mutwirielias', 'shifymast')
+    AND id NOT IN (
+      SELECT DISTINCT account_id FROM wallet_transactions
+      WHERE method = 'PayHero M-Pesa' AND status = 'COMPLETED'
+    )
+    AND id NOT IN (
+      SELECT DISTINCT account_id FROM wallet_transactions
+      WHERE method = 'Admin' AND status = 'COMPLETED'
+    );
+`);
+
 const { count: accCount } = db.prepare('SELECT COUNT(*) AS count FROM trading_accounts').get();
 if (accCount === 0) {
   const insAcc = db.prepare(
