@@ -3,6 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
+
+try {
+  process.loadEnvFile();
+} catch {
+  // .env optional
+}
 import accountRouter from './routes/account.js';
 import marketsRouter from './routes/markets.js';
 import tradesRouter from './routes/trades.js';
