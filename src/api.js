@@ -1,5 +1,6 @@
 const BASE = '/api';
 const STORAGE_KEY = 'promaxfx_local_state_v2';
+const SESSION_KEY = 'promaxfx_session_uid';
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 function getInitialLocalState() {
@@ -14,6 +15,7 @@ function getInitialLocalState() {
         email: 'alex@promaxtrade.ke',
         account_tier: 'Pro VIP',
         role: 'user',
+        password: '123456',
         balance: 25000,
         referral_code: 'PROMAX-7821',
         total_profit: 4350,
@@ -27,6 +29,7 @@ function getInitialLocalState() {
         email: 'dennis@promaxtrade.ke',
         account_tier: 'Marketer',
         role: 'marketer',
+        password: '123456',
         balance: 42000,
         referral_code: 'PROMAX-MKT1',
         total_profit: 9800,
@@ -40,6 +43,7 @@ function getInitialLocalState() {
         email: 'grace@promaxtrade.ke',
         account_tier: 'Standard',
         role: 'user',
+        password: '123456',
         balance: 8500,
         referral_code: 'PROMAX-3310',
         total_profit: 1200,
@@ -53,6 +57,7 @@ function getInitialLocalState() {
         email: 'kevin@promaxtrade.ke',
         account_tier: 'Marketer',
         role: 'marketer',
+        password: '123456',
         balance: 31500,
         referral_code: 'PROMAX-MKT2',
         total_profit: 6400,
@@ -146,12 +151,86 @@ export const api = {
       };
     }),
 
+  getSessionUserId: () => {
+    const val = localStorage.getItem(SESSION_KEY);
+    return val ? Number(val) : null;
+  },
+
+  logout: () => {
+    localStorage.removeItem(SESSION_KEY);
+  },
+
+  login: (body) =>
+    request('/account/login', { method: 'POST', body: JSON.stringify(body) }, () => {
+      const s = loadLocal();
+      const iden = String(body.username || '').trim().toLowerCase();
+      const pw = String(body.password || '');
+      const user = s.users.find(
+        (u) => (u.username.toLowerCase() === iden || u.phone === iden) && (u.password || '123456') === pw
+      );
+      if (!user) throw new Error('Invalid username/phone or password.');
+      s.activeUserId = user.id;
+      saveLocal(s);
+      localStorage.setItem(SESSION_KEY, String(user.id));
+      return { account: user };
+    }).then((res) => {
+      if (res?.account?.id) {
+        const s = loadLocal();
+        s.activeUserId = res.account.id;
+        saveLocal(s);
+        localStorage.setItem(SESSION_KEY, String(res.account.id));
+      }
+      return res;
+    }),
+
+  register: (body) =>
+    request('/account/register', { method: 'POST', body: JSON.stringify(body) }, () => {
+      const s = loadLocal();
+      const username = String(body.username || '').trim().toLowerCase();
+      if (!String(body.full_name || '').trim()) throw new Error('Full name is required.');
+      if (!username) throw new Error('Username is required.');
+      if (!String(body.phone || '').trim()) throw new Error('Phone number is required.');
+      if (String(body.password || '').length < 4) {
+        throw new Error('Password must be at least 4 characters.');
+      }
+      if (s.users.some((u) => u.username.toLowerCase() === username)) {
+        throw new Error('Username already exists.');
+      }
+      const role = body.role === 'marketer' ? 'marketer' : 'user';
+      const newId = Math.max(0, ...s.users.map((u) => u.id)) + 1;
+      const newUser = {
+        id: newId,
+        username,
+        full_name: String(body.full_name).trim(),
+        phone: String(body.phone).trim(),
+        email: String(body.email || '').trim() || null,
+        account_tier: role === 'marketer' ? 'Marketer' : 'Standard',
+        role,
+        password: String(body.password),
+        balance: 0,
+        referral_code: `PROMAX-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+        total_profit: 0,
+        created_at: new Date().toISOString().replace('T', ' ').slice(0, 19),
+      };
+      s.users.push(newUser);
+      s.activeUserId = newUser.id;
+      saveLocal(s);
+      localStorage.setItem(SESSION_KEY, String(newUser.id));
+      return { account: newUser };
+    }).then((res) => {
+      if (res?.account?.id) {
+        localStorage.setItem(SESSION_KEY, String(res.account.id));
+      }
+      return res;
+    }),
+
   switchActiveUser: (userId) => {
     const s = loadLocal();
     const target = s.users.find((u) => u.id === Number(userId));
     if (target) {
       s.activeUserId = target.id;
       saveLocal(s);
+      localStorage.setItem(SESSION_KEY, String(target.id));
     }
     return target;
   },

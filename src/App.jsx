@@ -10,8 +10,10 @@ import {
   History,
   Layers,
   ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { api, formatKsh } from './api';
+import AuthView from './components/AuthView';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
@@ -39,6 +41,7 @@ function generateInitialCandles(basePrice, count = 42) {
 }
 
 export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(api.getSessionUserId()));
   const [tab, setTab] = useState('trade');
   const [theme, setTheme] = useState('dark');
   const [accountMode, setAccountMode] = useState('REAL'); // 'REAL' | 'DEMO'
@@ -100,8 +103,10 @@ export default function App() {
   }, [notify]);
 
   useEffect(() => {
-    refreshData();
-  }, [refreshData]);
+    if (isAuthenticated) {
+      refreshData();
+    }
+  }, [isAuthenticated, refreshData]);
 
   useEffect(() => {
     if (markets.length === 0) return;
@@ -151,7 +156,32 @@ export default function App() {
         return nextMarkets;
       });
     }, 350);
-    return () => clearInterval(timer);
+    function handleLogout() {
+    api.logout();
+    setIsAuthenticated(false);
+    setAccount(null);
+    setTrades([]);
+    setTradeExpiries({});
+    setTradeResult(null);
+    notify('Signed out.', 'info');
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        <AuthView
+          onAuthenticated={async (acc) => {
+            setIsAuthenticated(true);
+            notify(`Welcome, ${acc.full_name}!`, 'success');
+            await refreshData();
+          }}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
+
+  return () => clearInterval(timer);
   }, [markets.length]);
 
   useEffect(() => {
@@ -249,7 +279,32 @@ export default function App() {
       }
     }, 250);
 
-    return () => clearInterval(timer);
+    function handleLogout() {
+    api.logout();
+    setIsAuthenticated(false);
+    setAccount(null);
+    setTrades([]);
+    setTradeExpiries({});
+    setTradeResult(null);
+    notify('Signed out.', 'info');
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        <AuthView
+          onAuthenticated={async (acc) => {
+            setIsAuthenticated(true);
+            notify(`Welcome, ${acc.full_name}!`, 'success');
+            await refreshData();
+          }}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
+
+  return () => clearInterval(timer);
   }, [tradeExpiries, demoTrades, trades, handleDemoTradeClose, refreshData, notify]);
 
   const activeTrades = accountMode === 'DEMO' ? demoTrades : trades;
@@ -262,6 +317,31 @@ export default function App() {
   const processingLivePrice = processingTrade
     ? markets.find((m) => m.symbol === processingTrade.symbol)?.price
     : null;
+
+  function handleLogout() {
+    api.logout();
+    setIsAuthenticated(false);
+    setAccount(null);
+    setTrades([]);
+    setTradeExpiries({});
+    setTradeResult(null);
+    notify('Signed out.', 'info');
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <>
+        <AuthView
+          onAuthenticated={async (acc) => {
+            setIsAuthenticated(true);
+            notify(`Welcome, ${acc.full_name}!`, 'success');
+            await refreshData();
+          }}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -314,6 +394,14 @@ export default function App() {
             title="Toggle Dark / Light Theme"
           >
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+
+          <button
+            className="theme-btn"
+            onClick={handleLogout}
+            title="Sign Out"
+          >
+            <LogOut size={16} />
           </button>
         </div>
       </header>

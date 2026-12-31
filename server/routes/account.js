@@ -4,8 +4,17 @@ import { getPrimaryAccount } from '../utils.js';
 
 const router = Router();
 
-router.get('/', (_req, res) => {
-  const account = getPrimaryAccount();
+function sanitizeAccount(acc) {
+  if (!acc) return null;
+  const { password: _pw, ...safe } = acc;
+  return safe;
+}
+
+router.get('/', (req, res) => {
+  const userId = req.query.userId ? Number(req.query.userId) : null;
+  const account = userId
+    ? db.prepare('SELECT * FROM trading_accounts WHERE id = ?').get(userId)
+    : getPrimaryAccount();
   if (!account) return res.status(404).json({ error: 'Account not found.' });
 
   const openStats = db
@@ -21,12 +30,86 @@ router.get('/', (_req, res) => {
     .get(account.id);
 
   res.json({
-    ...account,
+    ...sanitizeAccount(account),
     open_trades: openStats.open_count || 0,
     locked_margin: openStats.locked_margin || 0,
     referral_count: refStats.referral_count || 0,
     referral_earnings: refStats.referral_earnings || 0,
   });
+});
+
+router.post('/login', (req, res) => {
+  const { username = '', password = '' } = req.body;
+  const identifier = String(username).trim().toLowerCase();
+  if (!identifier || !password) {
+    return res.status(400).json({ error: 'Username/phone and password are required.' });
+  }
+
+  const acc = db
+    .prepare(
+      'SELECT * FROM trading_accounts WHERE LOWER(username) = ? OR phone = ? LIMIT 1'
+    )
+    .get(identifier, identifier);
+
+  if (!acc || acc.password !== String(password)) {
+    return res.status(401).json({ error: 'Invalid username/phone or password.' });
+  }
+
+  res.json({ account: sanitizeAccount(acc) });
+});
+
+router.post('/register', (req, res) => {
+  const {
+    full_name = '',
+    username = '',
+    phone = '',
+    email = '',
+    password = '',
+    role = 'user',
+  } = req.body;
+
+  if (!String(full_name).trim()) {
+    return res.status(400).json({ error: 'Full name is required.' });
+  }
+  if (!String(username).trim()) {
+    return res.status(400).json({ error: 'Username is required.' });
+  }
+  if (!String(phone).trim()) {
+    return res.status(400).json({ error: 'Phone number is required.' });
+  }
+  if (String(password).length < 4) {
+    return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+  }
+
+  const cleanRole = role === 'marketer' ? 'marketer' : 'user';
+  const refCode = `PROMAX-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+
+  try {
+    const ins = db
+      .prepare(
+        `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, role, password, balance, referral_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`
+      )
+      .run(
+        String(username).trim().toLowerCase(),
+        String(full_name).trim(),
+        String(phone).trim(),
+        String(email).trim() || null,
+        cleanRole === 'marketer' ? 'Marketer' : 'Standard',
+        cleanRole,
+        String(password),
+        refCode
+      );
+    const created = db
+      .prepare('SELECT * FROM trading_accounts WHERE id = ?')
+      .get(ins.lastInsertRowid);
+    res.status(201).json({ account: sanitizeAccount(created) });
+  } catch (err) {
+    if (String(err.message).includes('UNIQUE')) {
+      return res.status(409).json({ error: 'Username already exists.' });
+    }
+    res.status(500).json({ error: err.message || 'Registration failed.' });
+  }
 });
 
 router.put('/', (req, res) => {
@@ -42,7 +125,7 @@ router.put('/', (req, res) => {
     "UPDATE trading_accounts SET full_name = ?, phone = ?, email = ?, updated_at = datetime('now') WHERE id = ?"
   ).run(full_name, phone, email, account.id);
 
-  res.json(getPrimaryAccount());
+  res.json(sanitizeAccount(getPrimaryAccount()));
 });
 
 export default router;

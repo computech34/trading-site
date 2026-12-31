@@ -22,6 +22,7 @@ db.exec(`
     email TEXT,
     account_tier TEXT NOT NULL DEFAULT 'Standard',
     role TEXT NOT NULL DEFAULT 'user' CHECK(role IN ('user', 'marketer', 'admin')),
+    password TEXT NOT NULL DEFAULT '123456',
     balance REAL NOT NULL DEFAULT 0 CHECK(balance >= 0),
     referral_code TEXT NOT NULL UNIQUE,
     total_profit REAL NOT NULL DEFAULT 0,
