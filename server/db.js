@@ -88,6 +88,31 @@ db.exec(`
   );
 `);
 
+// Migrate existing trading_accounts table if created before role/password were added
+const cols = db.prepare('PRAGMA table_info(trading_accounts)').all().map((c) => c.name);
+if (!cols.includes('role')) {
+  db.exec("ALTER TABLE trading_accounts ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+}
+if (!cols.includes('password')) {
+  db.exec("ALTER TABLE trading_accounts ADD COLUMN password TEXT NOT NULL DEFAULT '123456'");
+}
+
+// Ensure enrolled admin emails always exist
+for (const adm of [
+  ['mutwirielias', 'Elias Mutwiri', '0700000001', 'mutwirielias143@gmail.com', 'CHV-ADM1'],
+  ['shifymast', 'Shify Mast', '0700000002', 'shifymast36@gmail.com', 'CHV-ADM2'],
+]) {
+  const exists = db
+    .prepare('SELECT 1 FROM trading_accounts WHERE LOWER(email) = ?')
+    .get(adm[3]);
+  if (!exists) {
+    db.prepare(
+      `INSERT INTO trading_accounts (username, full_name, phone, email, account_tier, role, password, balance, referral_code)
+       VALUES (?, ?, ?, ?, 'Admin', 'admin', '123456', 50000, ?)`
+    ).run(...adm);
+  }
+}
+
 const { count: accCount } = db.prepare('SELECT COUNT(*) AS count FROM trading_accounts').get();
 if (accCount === 0) {
   const insAcc = db.prepare(
