@@ -51,7 +51,7 @@ router.post('/users', (req, res) => {
 
   const cleanRole = role === 'marketer' ? 'marketer' : 'user';
   const numBalance = Math.max(0, round2(Number(balance) || 0));
-  const refCode = `PROMAX-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const refCode = `CHV-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
   try {
     const ins = db

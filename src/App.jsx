@@ -356,7 +356,7 @@ export default function App() {
             <Activity size={19} />
           </div>
           <span>
-            Promax <span style={{ color: 'var(--green)' }}>FX</span>
+            Chart<span style={{ color: 'var(--green)' }}>ovia</span>
           </span>
         </div>
 

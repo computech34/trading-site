@@ -38,5 +38,5 @@ if (fs.existsSync(assetsDir)) {
 }
 
 app.listen(PORT, () => {
-  console.log(`ProMaxFX Trading Platform listening on http://localhost:${PORT}`);
+  console.log(`Chartovia Trading Platform listening on http://localhost:${PORT}`);
 });

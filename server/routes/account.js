@@ -92,7 +92,7 @@ router.post('/register', (req, res) => {
   }
 
   const cleanRole = role === 'marketer' ? 'marketer' : 'user';
-  const refCode = `PROMAX-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const refCode = `CHV-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
   try {
     const ins = db

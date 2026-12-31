@@ -58,13 +58,13 @@ export default function AuthView({ onAuthenticated }) {
               <Activity size={20} />
             </div>
             <span>
-              Promax <span style={{ color: 'var(--green)' }}>FX</span>
+              Chart<span style={{ color: 'var(--green)' }}>ovia</span>
             </span>
           </div>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.84rem', margin: '8px 0 0' }}>
             {mode === 'LOGIN'
               ? 'Sign in to access your KSh trading account'
-              : 'Create your ProMaxFX trading account'}
+              : 'Create your Chartovia trading account'}
           </p>
         </div>
 
@@ -174,7 +174,7 @@ export default function AuthView({ onAuthenticated }) {
             <input
               className="dark-input"
               type="password"
-              placeholder={mode === 'REGISTER' ? 'Strong password (e.g. Promax@2026)' : '••••••'}
+              placeholder={mode === 'REGISTER' ? 'Strong password (e.g. Chartovia@2026)' : '••••••'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

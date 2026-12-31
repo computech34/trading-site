@@ -2,7 +2,7 @@ import { Copy, Users } from 'lucide-react';
 import { formatKsh } from '../api';
 
 export default function ReferralsView({ referralData, onNotify }) {
-  const { referral_code = 'PROMAX-7821', referrals = [], tiers = [] } = referralData || {};
+  const { referral_code = 'CHV-7821', referrals = [], tiers = [] } = referralData || {};
   const inviteLink = `${window.location.origin}/?ref=${referral_code}`;
 
   function copyLink() {

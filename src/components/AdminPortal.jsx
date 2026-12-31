@@ -150,7 +150,7 @@ export default function AdminPortal({ onExitToSite, onNotify }) {
             <ShieldCheck size={19} />
           </div>
           <span>
-            Promax <span style={{ color: 'var(--blue)' }}>Admin</span>
+            Chartovia <span style={{ color: 'var(--blue)' }}>Admin</span>
           </span>
         </div>
 
