@@ -38,7 +38,7 @@ const rootDir = path.resolve(__dirname, '..');
 const assetsDir = path.join(rootDir, 'assets');
 if (fs.existsSync(assetsDir)) {
   app.use('/assets', express.static(assetsDir));
-  app.get('/{*splat}', (_req, res) => {
+  app.get('*', (_req, res) => {
     res.sendFile(path.join(rootDir, 'index.html'));
   });
 }
