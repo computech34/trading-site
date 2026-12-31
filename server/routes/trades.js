@@ -95,11 +95,11 @@ router.post('/:id/close', (req, res) => {
     const exit = Number(exit_price);
     if (Number.isNaN(exit) || exit <= 0) throw new Error('Invalid exit price.');
 
-    const priceMoveRatio = (exit - trade.entry_price) / trade.entry_price;
-    const signedRatio = trade.direction === 'BUY' ? priceMoveRatio : -priceMoveRatio;
-    const rawPnl = round2(trade.stake * trade.leverage * signedRatio);
-    // Negative balance protection: loss capped at stake
-    const pnl = Math.max(-trade.stake, rawPnl);
+    const isWin =
+      (trade.direction === 'BUY' && exit > trade.entry_price) ||
+      (trade.direction === 'SELL' && exit < trade.entry_price);
+    const isTie = exit === trade.entry_price;
+    const pnl = isTie ? 0 : isWin ? round2(trade.stake * 0.6) : -trade.stake;
     const payout = round2(trade.stake + pnl);
 
     db.prepare(

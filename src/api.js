@@ -350,9 +350,11 @@ export const api = {
       if (!trade) throw new Error('Open trade not found.');
       const acc = s.users.find((u) => u.id === trade.account_id) || getActiveUser(s);
       const exit = Number(exitPrice);
-      const ratio = (exit - trade.entry_price) / trade.entry_price;
-      const signed = trade.direction === 'BUY' ? ratio : -ratio;
-      const pnl = Math.max(-trade.stake, round2(trade.stake * trade.leverage * signed));
+      const isWin =
+        (trade.direction === 'BUY' && exit > trade.entry_price) ||
+        (trade.direction === 'SELL' && exit < trade.entry_price);
+      const isTie = exit === trade.entry_price;
+      const pnl = isTie ? 0 : isWin ? round2(trade.stake * 0.6) : -trade.stake;
       trade.exit_price = exit;
       trade.pnl = pnl;
       trade.status = 'CLOSED';

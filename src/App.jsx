@@ -217,9 +217,11 @@ export default function App() {
   const handleDemoTradeClose = useCallback((id, exitPrice) => {
     const target = demoTrades.find((t) => t.id === id && t.status === 'OPEN');
     if (!target) return;
-    const ratio = (exitPrice - target.entry_price) / target.entry_price;
-    const signed = target.direction === 'BUY' ? ratio : -ratio;
-    const pnl = Math.max(-target.stake, round2(target.stake * target.leverage * signed));
+    const isWin =
+      (target.direction === 'BUY' && exitPrice > target.entry_price) ||
+      (target.direction === 'SELL' && exitPrice < target.entry_price);
+    const isTie = exitPrice === target.entry_price;
+    const pnl = isTie ? 0 : isWin ? round2(target.stake * 0.6) : -target.stake;
     const newBal = round2(demoBalance + target.stake + pnl);
     setDemoBalance(newBal);
     const closed = { ...target, exit_price: exitPrice, pnl, status: 'CLOSED' };

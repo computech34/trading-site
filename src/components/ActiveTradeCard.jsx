@@ -17,9 +17,11 @@ export default function ActiveTradeCard({
   const progressPct = Math.min(100, Math.max(0, (remainingMs / 10000) * 100));
 
   const currentPrice = livePrice ?? trade.entry_price;
-  const ratio = (currentPrice - trade.entry_price) / trade.entry_price;
-  const signed = trade.direction === 'BUY' ? ratio : -ratio;
-  const livePnl = Math.max(-trade.stake, round2(trade.stake * trade.leverage * signed));
+  const isWin =
+    (trade.direction === 'BUY' && currentPrice > trade.entry_price) ||
+    (trade.direction === 'SELL' && currentPrice < trade.entry_price);
+  const isTie = currentPrice === trade.entry_price;
+  const livePnl = isTie ? 0 : isWin ? round2(trade.stake * 0.6) : -trade.stake;
   const isWinning = livePnl >= 0;
 
   return (

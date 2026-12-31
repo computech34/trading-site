@@ -52,9 +52,11 @@ export default function TradingTerminal({
   function calcLivePnl(trade) {
     const mkt = marketBySymbol.get(trade.symbol);
     const currentPrice = mkt ? mkt.price : trade.entry_price;
-    const ratio = (currentPrice - trade.entry_price) / trade.entry_price;
-    const signed = trade.direction === 'BUY' ? ratio : -ratio;
-    return Math.max(-trade.stake, round2(trade.stake * trade.leverage * signed));
+    const isWin =
+      (trade.direction === 'BUY' && currentPrice > trade.entry_price) ||
+      (trade.direction === 'SELL' && currentPrice < trade.entry_price);
+    const isTie = currentPrice === trade.entry_price;
+    return isTie ? 0 : isWin ? round2(trade.stake * 0.6) : -trade.stake;
   }
 
   async function executeOrder(dir) {
@@ -378,8 +380,8 @@ export default function TradingTerminal({
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>Exposure</span>
-              <span className="mono">{formatKsh((Number(stake) || 0) * leverage)}</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Win Profit (+60%)</span>
+              <span className="mono up">+{formatKsh((Number(stake) || 0) * 0.6)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: 'var(--text-secondary)' }}>Available</span>
