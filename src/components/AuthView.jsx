@@ -49,13 +49,6 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
     }
   }
 
-  function fillDemo(demoUser) {
-    setMode('LOGIN');
-    setUsername(demoUser);
-    setPassword('123456');
-    setError('');
-  }
-
   return (
     <div className="auth-page">
       <div className="auth-card">
@@ -229,25 +222,7 @@ export default function AuthView({ onAuthenticated, onOpenAdminPortal }) {
           </button>
         </form>
 
-        {mode === 'LOGIN' && (
-          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginBottom: 8 }}>
-              Quick Demo Logins (password: <code>123456</code>):
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="chip-btn"
-                style={{ padding: '6px 10px' }}
-                onClick={() => fillDemo('trader.ke')}
-              >
-                Demo User: trader.ke
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div style={{ marginTop: 14, textAlign: 'center' }}>
+        <div style={{ marginTop: 16, textAlign: 'center' }}>
           <button
             type="button"
             style={{
