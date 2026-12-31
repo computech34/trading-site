@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, LogIn, UserPlus, Lock, User, Phone } from 'lucide-react';
+import { Activity, LogIn, UserPlus, Lock, User, Phone, Mail } from 'lucide-react';
 import { api } from '../api';
 
 export default function AuthView({ onAuthenticated }) {
@@ -7,6 +7,7 @@ export default function AuthView({ onAuthenticated }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState('user');
   const [error, setError] = useState('');
@@ -35,6 +36,7 @@ export default function AuthView({ onAuthenticated }) {
           ? await api.login({ username, password })
           : await api.register({
               full_name: fullName,
+              email,
               username,
               phone,
               password,
@@ -130,6 +132,20 @@ export default function AuthView({ onAuthenticated }) {
               </div>
               <div>
                 <label className="field-label">
+                  <Mail size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+                  Email Address
+                </label>
+                <input
+                  className="dark-input"
+                  type="email"
+                  placeholder="you@gmail.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              <div>
+                <label className="field-label">
                   <Phone size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
                   Phone Number (M-Pesa)
                 </label>
@@ -158,11 +174,11 @@ export default function AuthView({ onAuthenticated }) {
           <div>
             <label className="field-label">
               <User size={11} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-              {mode === 'LOGIN' ? 'Username or Phone' : 'Username'}
+              {mode === 'LOGIN' ? 'Email, Username or Phone' : 'Username'}
             </label>
             <input
               className="dark-input"
-              placeholder={mode === 'LOGIN' ? 'trader.ke or 0712345678' : 'choose_username'}
+              placeholder={mode === 'LOGIN' ? 'email, username, or phone' : 'choose_username'}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required

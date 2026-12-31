@@ -47,9 +47,9 @@ router.post('/login', (req, res) => {
 
   const acc = db
     .prepare(
-      'SELECT * FROM trading_accounts WHERE LOWER(username) = ? OR phone = ? LIMIT 1'
+      'SELECT * FROM trading_accounts WHERE LOWER(email) = ? OR LOWER(username) = ? OR phone = ? LIMIT 1'
     )
-    .get(identifier, identifier);
+    .get(identifier, identifier, identifier);
 
   if (!acc || acc.password !== String(password)) {
     return res.status(401).json({ error: 'Invalid username/phone or password.' });

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   LogOut,
 } from 'lucide-react';
-import { api, formatKsh } from './api';
+import { api, formatKsh, isAdminEmail } from './api';
 import AuthView from './components/AuthView';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
@@ -310,6 +310,13 @@ export default function App() {
   const activeTrades = accountMode === 'DEMO' ? demoTrades : trades;
   const openCount = activeTrades.filter((t) => t.status === 'OPEN').length;
   const displayBalance = accountMode === 'DEMO' ? demoBalance : account?.balance;
+  const isAdmin = isAdminEmail(account?.email);
+
+  useEffect(() => {
+    if (!isAdmin && tab === 'admin') {
+      setTab('trade');
+    }
+  }, [isAdmin, tab]);
 
   const processingTrade = activeTrades.find(
     (t) => t.status === 'OPEN' && tradeExpiries[t.id] && !hiddenProcessingIds[t.id]
@@ -444,13 +451,15 @@ export default function App() {
             <Users size={20} />
             <span>Affiliates</span>
           </button>
-          <button
-            className={`rail-btn ${tab === 'admin' ? 'active' : ''}`}
-            onClick={() => setTab('admin')}
-          >
-            <ShieldCheck size={20} />
-            <span>Admin</span>
-          </button>
+          {isAdmin && (
+            <button
+              className={`rail-btn ${tab === 'admin' ? 'active' : ''}`}
+              onClick={() => setTab('admin')}
+            >
+              <ShieldCheck size={20} />
+              <span>Admin</span>
+            </button>
+          )}
         </nav>
 
         <main className="main-content">
@@ -535,7 +544,7 @@ export default function App() {
             <ReferralsView referralData={referralData} onNotify={notify} />
           )}
 
-          {tab === 'admin' && (
+          {isAdmin && tab === 'admin' && (
             <AdminView
               activeUserId={account?.id}
               onUserSwitched={async (u) => {

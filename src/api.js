@@ -3,6 +3,14 @@ const STORAGE_KEY = 'promaxfx_local_state_v2';
 const SESSION_KEY = 'promaxfx_session_uid';
 const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+export const ADMIN_EMAILS = [
+  'mutwirielias143@gmail.com',
+  'shifymast36@gmail.com',
+];
+
+export const isAdminEmail = (email) =>
+  ADMIN_EMAILS.includes(String(email || '').trim().toLowerCase());
+
 function getInitialLocalState() {
   return {
     activeUserId: 1,
@@ -63,6 +71,34 @@ function getInitialLocalState() {
         total_profit: 6400,
         created_at: '2026-12-30 09:45:00',
       },
+      {
+        id: 5,
+        username: 'mutwirielias',
+        full_name: 'Elias Mutwiri',
+        phone: '0700000001',
+        email: 'mutwirielias143@gmail.com',
+        account_tier: 'Admin',
+        role: 'admin',
+        password: '123456',
+        balance: 50000,
+        referral_code: 'PROMAX-ADM1',
+        total_profit: 0,
+        created_at: '2026-12-31 09:00:00',
+      },
+      {
+        id: 6,
+        username: 'shifymast',
+        full_name: 'Shify Mast',
+        phone: '0700000002',
+        email: 'shifymast36@gmail.com',
+        account_tier: 'Admin',
+        role: 'admin',
+        password: '123456',
+        balance: 50000,
+        referral_code: 'PROMAX-ADM2',
+        total_profit: 0,
+        created_at: '2026-12-31 09:00:00',
+      },
     ],
     markets: [
       { id: 1, symbol: 'EUR/USD', name: 'Euro / US Dollar', category: 'Forex', price: 1.0842, change_24h: 0.42, spread: 0.0002, min_stake: 100, max_leverage: 50 },
@@ -91,7 +127,18 @@ function getInitialLocalState() {
 function loadLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Ensure enrolled admin emails always exist in local state
+      const defaults = getInitialLocalState().users;
+      for (const adm of defaults.filter((u) => isAdminEmail(u.email))) {
+        if (!parsed.users.some((u) => (u.email || '').toLowerCase() === adm.email.toLowerCase())) {
+          const nextId = Math.max(0, ...parsed.users.map((u) => u.id)) + 1;
+          parsed.users.push({ ...adm, id: nextId });
+        }
+      }
+      return parsed;
+    }
   } catch {
     // ignore storage parse error
   }
@@ -115,8 +162,14 @@ let useLocalMode =
 async function request(path, options = {}, localFallback) {
   if (!useLocalMode) {
     try {
+      const s = loadLocal();
+      const activeEmail = getActiveUser(s)?.email || '';
       const res = await fetch(`${BASE}${path}`, {
-        headers: { 'Content-Type': 'application/json', ...options.headers },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-email': activeEmail,
+          ...options.headers,
+        },
         ...options,
       });
       const contentType = res.headers.get('content-type') || '';
@@ -166,7 +219,11 @@ export const api = {
       const iden = String(body.username || '').trim().toLowerCase();
       const pw = String(body.password || '');
       const user = s.users.find(
-        (u) => (u.username.toLowerCase() === iden || u.phone === iden) && (u.password || '123456') === pw
+        (u) =>
+          ((u.email && u.email.toLowerCase() === iden) ||
+            u.username.toLowerCase() === iden ||
+            u.phone === iden) &&
+          (u.password || '123456') === pw
       );
       if (!user) throw new Error('Invalid username/phone or password.');
       s.activeUserId = user.id;
@@ -402,10 +459,14 @@ export const api = {
       return { referral_code: acc.referral_code, referrals: s.referrals, tiers };
     }),
 
-  // Admin Endpoints
+  // Admin Endpoints (restricted to enrolled admin emails)
   getAdminUsers: () =>
     request('/admin/users', {}, () => {
       const s = loadLocal();
+      const acc = getActiveUser(s);
+      if (!isAdminEmail(acc?.email)) {
+        throw new Error('Admin access restricted to authorized emails.');
+      }
       return s.users.map((u) => ({
         ...u,
         open_trades: s.trades.filter((t) => t.account_id === u.id && t.status === 'OPEN').length,
@@ -416,6 +477,10 @@ export const api = {
   createAdminUser: (body) =>
     request('/admin/users', { method: 'POST', body: JSON.stringify(body) }, () => {
       const s = loadLocal();
+      const acc = getActiveUser(s);
+      if (!isAdminEmail(acc?.email)) {
+        throw new Error('Admin access restricted to authorized emails.');
+      }
       const username = String(body.username || '').trim().toLowerCase();
       if (!username) throw new Error('Username is required.');
       if (s.users.some((u) => u.username === username)) {
@@ -444,6 +509,10 @@ export const api = {
   updateAdminUser: (id, body) =>
     request(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(body) }, () => {
       const s = loadLocal();
+      const acc = getActiveUser(s);
+      if (!isAdminEmail(acc?.email)) {
+        throw new Error('Admin access restricted to authorized emails.');
+      }
       const user = s.users.find((u) => u.id === Number(id));
       if (!user) throw new Error('User not found.');
       const nextBalance =

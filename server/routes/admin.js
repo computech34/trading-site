@@ -3,6 +3,18 @@ import db from '../db.js';
 import { nextRef, round2 } from '../utils.js';
 
 const router = Router();
+const ADMIN_EMAILS = new Set([
+  'mutwirielias143@gmail.com',
+  'shifymast36@gmail.com',
+]);
+
+router.use((req, res, next) => {
+  const callerEmail = String(req.headers['x-user-email'] || '').trim().toLowerCase();
+  if (!ADMIN_EMAILS.has(callerEmail)) {
+    return res.status(403).json({ error: 'Admin access restricted to authorized emails.' });
+  }
+  next();
+});
 
 router.get('/users', (_req, res) => {
   const users = db
