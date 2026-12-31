@@ -101,7 +101,13 @@ export default function App() {
         return mkts;
       });
     } catch (err) {
-      notify(err.message, 'error');
+      if (String(err.message).toLowerCase().includes('authentication')) {
+        api.logout();
+        setIsAuthenticated(false);
+        setAccount(null);
+      } else {
+        notify(err.message, 'error');
+      }
     }
   }, [notify]);
 

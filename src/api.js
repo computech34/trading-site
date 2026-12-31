@@ -213,7 +213,8 @@ export const api = {
 
   getSessionUserId: () => {
     const val = localStorage.getItem(SESSION_KEY);
-    return val ? Number(val) : null;
+    const email = localStorage.getItem(SESSION_EMAIL_KEY);
+    return val && email ? Number(val) : null;
   },
 
   logout: () => {

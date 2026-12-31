@@ -12,7 +12,7 @@ export default function SettingsView({
   onNotify,
 }) {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
-  const canAccessAdmin = isAdminEmail(account?.email);
+  const canAccessAdmin = account?.role === 'admin' && isAdminEmail(account?.email);
 
   if (canAccessAdmin && showAdminPanel) {
     return (
