@@ -9,15 +9,14 @@ import {
   Moon,
   History,
   Layers,
-  ShieldCheck,
   LogOut,
 } from 'lucide-react';
-import { api, formatKsh, isAdminEmail } from './api';
+import { api, formatKsh } from './api';
 import AuthView from './components/AuthView';
+import AdminPortal from './components/AdminPortal';
 import TradingTerminal from './components/TradingTerminal';
 import WalletView from './components/WalletView';
 import ReferralsView from './components/ReferralsView';
-import AdminView from './components/AdminView';
 import ActiveTradeCard from './components/ActiveTradeCard';
 import TradeResultModal from './components/TradeResultModal';
 
@@ -41,6 +40,11 @@ function generateInitialCandles(basePrice, count = 42) {
 }
 
 export default function App() {
+  const [isAdminRoute, setIsAdminRoute] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      (window.location.hash === '#admin' || window.location.search.includes('admin=1'))
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(api.getSessionUserId()));
   const [tab, setTab] = useState('trade');
   const [theme, setTheme] = useState('dark');
@@ -166,6 +170,23 @@ export default function App() {
     notify('Signed out.', 'info');
   }
 
+  if (isAdminRoute) {
+    return (
+      <>
+        <AdminPortal
+          onExitToSite={() => {
+            window.location.hash = '';
+            setIsAdminRoute(false);
+            setIsAuthenticated(Boolean(api.getSessionUserId()));
+            refreshData();
+          }}
+          onNotify={notify}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <>
@@ -174,6 +195,10 @@ export default function App() {
             setIsAuthenticated(true);
             notify(`Welcome, ${acc.full_name}!`, 'success');
             await refreshData();
+          }}
+          onOpenAdminPortal={() => {
+            window.location.hash = '#admin';
+            setIsAdminRoute(true);
           }}
         />
         {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
@@ -289,6 +314,23 @@ export default function App() {
     notify('Signed out.', 'info');
   }
 
+  if (isAdminRoute) {
+    return (
+      <>
+        <AdminPortal
+          onExitToSite={() => {
+            window.location.hash = '';
+            setIsAdminRoute(false);
+            setIsAuthenticated(Boolean(api.getSessionUserId()));
+            refreshData();
+          }}
+          onNotify={notify}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <>
@@ -297,6 +339,10 @@ export default function App() {
             setIsAuthenticated(true);
             notify(`Welcome, ${acc.full_name}!`, 'success');
             await refreshData();
+          }}
+          onOpenAdminPortal={() => {
+            window.location.hash = '#admin';
+            setIsAdminRoute(true);
           }}
         />
         {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
@@ -310,13 +356,16 @@ export default function App() {
   const activeTrades = accountMode === 'DEMO' ? demoTrades : trades;
   const openCount = activeTrades.filter((t) => t.status === 'OPEN').length;
   const displayBalance = accountMode === 'DEMO' ? demoBalance : account?.balance;
-  const isAdmin = isAdminEmail(account?.email);
 
   useEffect(() => {
-    if (!isAdmin && tab === 'admin') {
-      setTab('trade');
-    }
-  }, [isAdmin, tab]);
+    const onHashChange = () => {
+      setIsAdminRoute(
+        window.location.hash === '#admin' || window.location.search.includes('admin=1')
+      );
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const processingTrade = activeTrades.find(
     (t) => t.status === 'OPEN' && tradeExpiries[t.id] && !hiddenProcessingIds[t.id]
@@ -335,6 +384,23 @@ export default function App() {
     notify('Signed out.', 'info');
   }
 
+  if (isAdminRoute) {
+    return (
+      <>
+        <AdminPortal
+          onExitToSite={() => {
+            window.location.hash = '';
+            setIsAdminRoute(false);
+            setIsAuthenticated(Boolean(api.getSessionUserId()));
+            refreshData();
+          }}
+          onNotify={notify}
+        />
+        {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
+      </>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <>
@@ -343,6 +409,10 @@ export default function App() {
             setIsAuthenticated(true);
             notify(`Welcome, ${acc.full_name}!`, 'success');
             await refreshData();
+          }}
+          onOpenAdminPortal={() => {
+            window.location.hash = '#admin';
+            setIsAdminRoute(true);
           }}
         />
         {toast && <div className={`toast ${toast.type}`}>{toast.message}</div>}
@@ -451,15 +521,6 @@ export default function App() {
             <Users size={20} />
             <span>Affiliates</span>
           </button>
-          {isAdmin && (
-            <button
-              className={`rail-btn ${tab === 'admin' ? 'active' : ''}`}
-              onClick={() => setTab('admin')}
-            >
-              <ShieldCheck size={20} />
-              <span>Admin</span>
-            </button>
-          )}
         </nav>
 
         <main className="main-content">
@@ -542,18 +603,6 @@ export default function App() {
 
           {tab === 'referrals' && (
             <ReferralsView referralData={referralData} onNotify={notify} />
-          )}
-
-          {isAdmin && tab === 'admin' && (
-            <AdminView
-              activeUserId={account?.id}
-              onUserSwitched={async (u) => {
-                notify(`Switched to ${u.full_name} (${u.role.toUpperCase()})`, 'success');
-                await refreshData();
-              }}
-              onRefresh={refreshData}
-              onNotify={notify}
-            />
           )}
         </main>
       </div>
