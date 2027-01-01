@@ -188,9 +188,12 @@ async function request(path, options = {}, localFallback) {
         if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
         return data;
       }
+      if (window.location.protocol !== 'file:') {
+        throw new Error(`Server returned unexpected response (${res.status}).`);
+      }
       useLocalMode = true;
     } catch (err) {
-      if (err.message && !err.message.includes('Failed to fetch') && !err.message.includes('NetworkError')) {
+      if (window.location.protocol !== 'file:') {
         throw err;
       }
       useLocalMode = true;

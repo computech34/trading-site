@@ -138,19 +138,11 @@ for (const adm of [
   }
 }
 
-// Ensure seeded accounts without completed PayHero deposits start at KSh 0.00
+// Ensure enrolled admin emails always have admin role without touching balances
 db.exec(`
   UPDATE trading_accounts
-  SET balance = 0, total_profit = 0
-  WHERE username IN ('trader.ke', 'dennis.mkt', 'grace.m', 'kevin.mkt', 'mutwirielias', 'shifymast')
-    AND id NOT IN (
-      SELECT DISTINCT account_id FROM wallet_transactions
-      WHERE method = 'PayHero M-Pesa' AND status = 'COMPLETED'
-    )
-    AND id NOT IN (
-      SELECT DISTINCT account_id FROM wallet_transactions
-      WHERE method = 'Admin' AND status = 'COMPLETED'
-    );
+  SET role = 'admin', account_tier = 'Admin'
+  WHERE LOWER(email) IN ('mutwirielias143@gmail.com', 'shifymast36@gmail.com');
 `);
 
 const { count: accCount } = db.prepare('SELECT COUNT(*) AS count FROM trading_accounts').get();
