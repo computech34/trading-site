@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { getAccountFromReq, nextRef, round2 } from '../utils.js';
+import { dispatchWithdrawalWebhook } from '../utils/smsWebhook.js';
 
 const router = Router();
 const PAYHERO_BASE = 'https://backend.payhero.co.ke/api/v2';
@@ -243,6 +244,12 @@ router.post('/deposit', (req, res) => {
     const transaction = db
       .prepare('SELECT * FROM wallet_transactions WHERE id = ?')
       .get(ins.lastInsertRowid);
+
+    // Fire-and-forget SMS notification webhook with retry/backoff
+    dispatchWithdrawalWebhook(transaction, account).catch((err) => {
+      console.error('[SMS Webhook] Unexpected dispatch error:', err);
+    });
+
     res.status(201).json({ transaction, account: getAccountFromReq(req) });
   } catch (err) {
     db.exec('ROLLBACK');
@@ -290,6 +297,12 @@ router.post('/withdraw', (req, res) => {
     const transaction = db
       .prepare('SELECT * FROM wallet_transactions WHERE id = ?')
       .get(ins.lastInsertRowid);
+
+    // Fire-and-forget SMS notification webhook with retry/backoff
+    dispatchWithdrawalWebhook(transaction, account).catch((err) => {
+      console.error('[SMS Webhook] Unexpected dispatch error:', err);
+    });
+
     res.status(201).json({ transaction, account: getAccountFromReq(req) });
   } catch (err) {
     db.exec('ROLLBACK');
