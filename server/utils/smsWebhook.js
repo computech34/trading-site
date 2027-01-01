@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import db from '../db.js';
 
 const DEFAULT_WEBHOOK_URL = 'https://pulsesms-chartovia.netlify.app/api/chartovia/withdrawals';
 const MAX_RETRIES = 3;
@@ -12,30 +13,57 @@ function mapPaymentMethod(method = '') {
   return m || 'MPESA';
 }
 
-function mapStatuses(status = 'COMPLETED') {
-  const s = String(status).trim().toUpperCase();
+function mapStageToStatuses(stage) {
+  const s = String(stage || 'CONFIRMED').trim().toUpperCase();
   if (s === 'COMPLETED' || s === 'CONFIRMED') {
-    return { transaction_status: 'CONFIRMED', payment_status: 'PAID' };
+    return { stage: 'confirmed', transaction_status: 'CONFIRMED', payment_status: 'PAID' };
   }
   if (s === 'FAILED') {
-    return { transaction_status: 'FAILED', payment_status: 'FAILED' };
+    return { stage: 'failed', transaction_status: 'FAILED', payment_status: 'FAILED' };
   }
-  return { transaction_status: 'PENDING', payment_status: 'PENDING' };
+  if (s === 'CANCELLED') {
+    return { stage: 'cancelled', transaction_status: 'CANCELLED', payment_status: 'CANCELLED' };
+  }
+  if (s === 'PROCESSING') {
+    return { stage: 'processing', transaction_status: 'PENDING', payment_status: 'PENDING' };
+  }
+  return { stage: 'requested', transaction_status: 'PENDING', payment_status: 'PENDING' };
 }
 
-export function buildWithdrawalPayload(transaction, account) {
-  const { transaction_status, payment_status } = mapStatuses(transaction.status);
+function toUtcIso(sqliteTs) {
+  if (!sqliteTs) return new Date().toISOString();
+  const str = String(sqliteTs);
+  if (str.endsWith('Z') || str.includes('T')) {
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  const d = new Date(`${str.replace(' ', 'T')}Z`);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+export function buildWithdrawalPayload(transaction, account, stageOverride = null) {
+  const { stage, transaction_status, payment_status } = mapStageToStatuses(
+    stageOverride || transaction.status
+  );
   const txRef = String(transaction.tx_ref);
+  const normalizedEmail = String(account.email || '').trim().toLowerCase();
+
   return {
-    event_id: `evt_${txRef}_${transaction_status.toLowerCase()}`,
-    transaction_id: `tx_${txRef}`,
-    username: account.username,
-    amount: Math.abs(Number(transaction.amount)),
-    currency: 'KES',
-    transaction_status,
-    payment_status,
-    payment_method: mapPaymentMethod(transaction.method),
-    transaction_timestamp: new Date().toISOString(),
+    stage,
+    payload: {
+      event_id: `evt_${txRef}_${stage}`,
+      chartovia_user_id: account.id,
+      email: normalizedEmail,
+      username: account.username,
+      transaction_id: `tx_${txRef}`,
+      transaction_reference: txRef,
+      amount: Math.abs(Number(transaction.amount)),
+      currency: 'KES',
+      payment_method: mapPaymentMethod(transaction.method),
+      transaction_status,
+      payment_status,
+      transaction_timestamp: toUtcIso(transaction.created_at),
+    },
   };
 }
 
@@ -45,19 +73,42 @@ export function signWebhookBody(rawBody, secret) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function dispatchWithdrawalWebhook(transaction, account) {
+export async function dispatchWithdrawalWebhook(transaction, account, stageOverride = null) {
   const url = process.env.SMS_WEBHOOK_URL || DEFAULT_WEBHOOK_URL;
   const apiKey = process.env.CHARTOVIA_API_KEY || '';
   const secret = process.env.CHARTOVIA_WEBHOOK_SECRET || '';
 
-  if (!apiKey || !secret) {
-    console.warn(
-      `[SMS Webhook] Skipped for ${transaction.tx_ref}: CHARTOVIA_API_KEY or CHARTOVIA_WEBHOOK_SECRET not set.`
-    );
-    return { skipped: true };
+  const { stage, payload } = buildWithdrawalPayload(transaction, account, stageOverride);
+
+  if (!payload.email) {
+    console.warn(`[SMS Webhook] Skipped ${payload.event_id}: user #${account.id} has no registered email.`);
+    return { skipped: true, reason: 'missing_email' };
   }
 
-  const payload = buildWithdrawalPayload(transaction, account);
+  // Duplicate event prevention
+  const existing = db
+    .prepare('SELECT * FROM webhook_deliveries WHERE event_id = ?')
+    .get(payload.event_id);
+  if (existing && existing.delivered === 1) {
+    return { ok: true, duplicatePrevented: true, status: existing.http_status, event_id: payload.event_id };
+  }
+
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO webhook_deliveries (event_id, transaction_id, account_id, email, stage)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(payload.event_id, payload.transaction_id, account.id, payload.email, stage);
+  }
+
+  if (!apiKey || !secret) {
+    const msg = 'CHARTOVIA_API_KEY or CHARTOVIA_WEBHOOK_SECRET not set';
+    db.prepare(
+      "UPDATE webhook_deliveries SET last_error = ?, updated_at = datetime('now') WHERE event_id = ?"
+    ).run(msg, payload.event_id);
+    console.warn(`[SMS Webhook] Skipped ${payload.event_id}: ${msg}.`);
+    return { skipped: true, reason: 'missing_credentials' };
+  }
+
   const rawBody = JSON.stringify(payload);
   const signature = signWebhookBody(rawBody, secret);
 
@@ -74,36 +125,48 @@ export async function dispatchWithdrawalWebhook(transaction, account) {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
 
+      const responseText = await res.text().catch(() => '');
+
       if (res.status === 200 || res.status === 201 || res.status === 202) {
-        return { ok: true, status: res.status, event_id: payload.event_id };
+        db.prepare(
+          `UPDATE webhook_deliveries
+           SET http_status = ?, attempts = ?, delivered = 1, last_error = NULL, updated_at = datetime('now')
+           WHERE event_id = ?`
+        ).run(res.status, attempt + 1, payload.event_id);
+        return { ok: true, status: res.status, event_id: payload.event_id, body: responseText };
       }
 
-      if (res.status === 400) {
-        console.error(`[SMS Webhook] 400 Invalid payload for ${payload.event_id}; not retrying.`);
-        return { ok: false, status: 400 };
-      }
-      if (res.status === 401) {
-        console.error(`[SMS Webhook] 401 Unauthorized/bad signature for ${payload.event_id}; not retrying.`);
-        return { ok: false, status: 401 };
-      }
-      if (res.status === 409) {
-        console.error(`[SMS Webhook] 409 Conflicting duplicate (${payload.event_id} / ${payload.transaction_id}); not retrying.`);
-        return { ok: false, status: 409 };
+      if (res.status === 400 || res.status === 401 || res.status === 409) {
+        db.prepare(
+          `UPDATE webhook_deliveries
+           SET http_status = ?, attempts = ?, delivered = ?, last_error = ?, updated_at = datetime('now')
+           WHERE event_id = ?`
+        ).run(res.status, attempt + 1, res.status === 409 ? 1 : 0, responseText.slice(0, 300), payload.event_id);
+        console.error(`[SMS Webhook] HTTP ${res.status} for ${payload.event_id}: ${responseText}`);
+        return { ok: false, status: res.status, body: responseText };
       }
 
-      // 5xx or unexpected status -> retry with exponential backoff using same event_id & rawBody
       if (attempt < MAX_RETRIES) {
         await sleep(1000 * 2 ** attempt);
         continue;
       }
-      console.error(`[SMS Webhook] Failed with HTTP ${res.status} after retries for ${payload.event_id}.`);
-      return { ok: false, status: res.status };
+
+      db.prepare(
+        `UPDATE webhook_deliveries
+         SET http_status = ?, attempts = ?, last_error = ?, updated_at = datetime('now')
+         WHERE event_id = ?`
+      ).run(res.status, attempt + 1, responseText.slice(0, 300), payload.event_id);
+      return { ok: false, status: res.status, body: responseText };
     } catch (err) {
       if (attempt < MAX_RETRIES) {
         await sleep(1000 * 2 ** attempt);
         continue;
       }
-      console.error(`[SMS Webhook] Network/timeout error for ${payload.event_id}:`, err.message);
+      db.prepare(
+        `UPDATE webhook_deliveries
+         SET attempts = ?, last_error = ?, updated_at = datetime('now')
+         WHERE event_id = ?`
+      ).run(attempt + 1, err.message, payload.event_id);
       return { ok: false, error: err.message };
     }
   }

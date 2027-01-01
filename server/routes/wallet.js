@@ -245,10 +245,15 @@ router.post('/deposit', (req, res) => {
       .prepare('SELECT * FROM wallet_transactions WHERE id = ?')
       .get(ins.lastInsertRowid);
 
-    // Fire-and-forget SMS notification webhook with retry/backoff
-    dispatchWithdrawalWebhook(transaction, account).catch((err) => {
-      console.error('[SMS Webhook] Unexpected dispatch error:', err);
-    });
+    // Emit requested (PENDING) followed by confirmed (PAID) lifecycle events
+    (async () => {
+      try {
+        await dispatchWithdrawalWebhook(transaction, account, 'REQUESTED');
+        await dispatchWithdrawalWebhook(transaction, account, 'CONFIRMED');
+      } catch (err) {
+        console.error('[SMS Webhook] Unexpected lifecycle dispatch error:', err);
+      }
+    })();
 
     res.status(201).json({ transaction, account: getAccountFromReq(req) });
   } catch (err) {
@@ -298,10 +303,15 @@ router.post('/withdraw', (req, res) => {
       .prepare('SELECT * FROM wallet_transactions WHERE id = ?')
       .get(ins.lastInsertRowid);
 
-    // Fire-and-forget SMS notification webhook with retry/backoff
-    dispatchWithdrawalWebhook(transaction, account).catch((err) => {
-      console.error('[SMS Webhook] Unexpected dispatch error:', err);
-    });
+    // Emit requested (PENDING) followed by confirmed (PAID) lifecycle events
+    (async () => {
+      try {
+        await dispatchWithdrawalWebhook(transaction, account, 'REQUESTED');
+        await dispatchWithdrawalWebhook(transaction, account, 'CONFIRMED');
+      } catch (err) {
+        console.error('[SMS Webhook] Unexpected lifecycle dispatch error:', err);
+      }
+    })();
 
     res.status(201).json({ transaction, account: getAccountFromReq(req) });
   } catch (err) {
