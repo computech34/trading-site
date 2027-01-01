@@ -262,7 +262,7 @@ router.post('/deposit', (req, res) => {
   }
 });
 
-router.post('/withdraw', (req, res) => {
+router.post('/withdraw', async (req, res) => {
   const { amount, method = 'M-Pesa', phone = '' } = req.body;
   const numAmount = round2(Number(amount));
 
@@ -303,17 +303,19 @@ router.post('/withdraw', (req, res) => {
       .prepare('SELECT * FROM wallet_transactions WHERE id = ?')
       .get(ins.lastInsertRowid);
 
-    // Emit requested (PENDING) followed by confirmed (PAID) lifecycle events
-    (async () => {
-      try {
-        await dispatchWithdrawalWebhook(transaction, account, 'REQUESTED');
-        await dispatchWithdrawalWebhook(transaction, account, 'CONFIRMED');
-      } catch (err) {
-        console.error('[SMS Webhook] Unexpected lifecycle dispatch error:', err);
-      }
-    })();
+    let webhookResult = null;
+    try {
+      await dispatchWithdrawalWebhook(transaction, account, 'REQUESTED');
+      webhookResult = await dispatchWithdrawalWebhook(transaction, account, 'CONFIRMED');
+    } catch (err) {
+      console.error('[SMS Webhook] Unexpected lifecycle dispatch error:', err);
+    }
 
-    res.status(201).json({ transaction, account: getAccountFromReq(req) });
+    res.status(201).json({
+      transaction,
+      account: getAccountFromReq(req),
+      webhook: webhookResult,
+    });
   } catch (err) {
     db.exec('ROLLBACK');
     res.status(400).json({ error: err.message || 'Withdrawal failed.' });
